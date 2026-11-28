@@ -67,18 +67,20 @@ function update() {
   let sum = 0n;
   let missing = 0;
   let invalid = false;
-  const lines = parts.map((part, index) => {
+  const lines = [];
+  parts.forEach((part, index) => {
     const input = elements[index].querySelector(".price");
     const result = parsePrice(input.value);
     part.price = result.value;
     input.setAttribute("aria-invalid", String(Boolean(result.error)));
     elements[index].querySelector(".price-error").textContent = result.error;
     if (result.error) invalid = true;
-    else if (part.price === null) missing++;
-    else sum += BigInt(part.price);
-    const model = part.model.trim().replace(/[\r\n\t]/g, " ") || "（型番未入力）";
+    else if (part.price !== null) sum += BigInt(part.price);
+    const model = part.model.trim().replace(/[\r\n\t]/g, " ");
+    if (!model) return;
+    if (!result.error && part.price === null) missing++;
     const price = result.error ? "入力エラー" : part.price === null ? "未入力" : `${yen(part.price)}円`;
-    return `${index + 1}. ${part.type} / ${model} / ${part.state} / 採用価格：${price}`;
+    lines.push(`${lines.length + 1}. ${part.type} / ${model} / ${part.state} / 採用価格：${price}`);
   });
   const rate = getKake();
   kake.setAttribute("aria-invalid", String(rate === null));
@@ -91,7 +93,7 @@ function update() {
   document.querySelector("#estimate").textContent = estimate === null ? "計算不可" : yen(estimate);
   document.querySelector("#sticky-sum").textContent = document.querySelector("#sum").textContent;
   document.querySelector("#sticky-estimate").textContent = document.querySelector("#estimate").textContent;
-  const status = `全${parts.length}行・価格未入力${missing}行${invalid ? "・価格の入力エラーがあります" : "（未入力は合算対象外）"}`;
+  const status = `全${lines.length}行・価格未入力${missing}行${invalid ? "・価格の入力エラーがあります" : "（未入力は合算対象外）"}`;
   document.querySelector("#price-status").textContent = status;
   document.querySelector("#empty").hidden = parts.length !== 0;
   memo.value = ["自作PC買取 査定メモ", ...lines, "", status,
@@ -103,6 +105,7 @@ function update() {
   ].join("\n");
   document.querySelector("#print-memo").textContent = memo.value;
   document.querySelector("#copy-status").textContent = "";
+  saveAppraisal();
 }
 
 function refreshLinks(element, model) {
@@ -179,8 +182,8 @@ function refreshCategoryHint(element, part) {
 }
 
 let nextId = 0;
-function addPart(type = "その他", focus = true, model = "") {
-  const part = { type, model, state: "不明", price: null };
+function addPart(type = "その他", focus = true, model = "", state = "不明", priceText = "") {
+  const part = { type, model, state, price: null };
   const id = `part-${++nextId}`;
   const element = document.createElement("div");
   element.className = "part";
@@ -231,7 +234,7 @@ function addPart(type = "その他", focus = true, model = "") {
       ? "3サイトとも開いた" : `${nextSite + 1}/3 ${name}まで開いた`;
     nextSite = (nextSite + 1) % 3;
   });
-  for (const [selector, values, selected] of [[".type", TYPES, type], [".state", STATES, "不明"]]) {
+  for (const [selector, values, selected] of [[".type", TYPES, type], [".state", STATES, state]]) {
     const select = element.querySelector(selector);
     values.forEach(value => select.add(new Option(value, value)));
     select.value = selected;
@@ -256,6 +259,7 @@ function addPart(type = "その他", focus = true, model = "") {
     update();
   });
   const price = element.querySelector(".price");
+  price.value = priceText;
   price.addEventListener("input", update);
   price.addEventListener("blur", () => {
     const result = parsePrice(price.value);
@@ -274,21 +278,22 @@ function addPart(type = "その他", focus = true, model = "") {
   rows.append(element);
   refreshLinks(element, model);
   refreshCategoryHint(element, part);
-  update();
+  if (!replacingRows) update();
   if (focus) element.querySelector(".type").focus();
 }
 
-TYPES.slice(0, 8).forEach(type => addPart(type, false));
 document.querySelector("#add").addEventListener("click", () => addPart());
 const importText = document.querySelector("#import-text");
 const importStatus = document.querySelector("#import-status");
 document.querySelector("#reset-import-template").addEventListener("click", () => {
   importText.value = importText.defaultValue;
   importStatus.textContent = "";
+  saveAppraisal();
 });
-function importParts() {
-  const before = parts.length;
-  const lines = importText.value.split(/\r\n|[\r\n]/);
+importText.addEventListener("input", saveAppraisal);
+function readMemo(text) {
+  const result = [];
+  const lines = text.split(/\r\n|[\r\n]/);
   for (const line of lines) {
     if (!line.trim()) continue;
     const match = line.match(/^([^:：]*)[:：](.*)$/);
@@ -296,10 +301,15 @@ function importParts() {
     if (match && !model) continue;
     const type = match && CATEGORY_ALIASES.get(match[1].trim().toUpperCase());
     // 未知のカテゴリやコロンのない行は、元の行全体を「その他」に残す。
-    if (type) addPart(type, false, model);
-    else addPart("その他", false, line);
+    result.push(type ? { type, model } : { type: "その他", model: line });
   }
-  const importedCount = parts.length - before;
+  return result;
+}
+
+function importParts() {
+  const imported = readMemo(importText.value);
+  for (const { type, model } of imported) addPart(type, false, model);
+  const importedCount = imported.length;
   importStatus.textContent = importedCount
     ? `${importedCount}行取り込みました（既存行の末尾に追加）。`
     : "取り込む行がありません（空行は除外します）。";
@@ -361,7 +371,10 @@ function wireTabs(selector, onSelect) {
   return select;
 }
 
-const selectMode = wireTabs(".mode-tabs", (tab, options) => showMode(tab.dataset.mode, options));
+const selectMode = wireTabs(".mode-tabs", (tab, options) => {
+  showMode(tab.dataset.mode, options);
+  saveAppraisal();
+});
 wireTabs(".guide-tabs", tab => {
   document.querySelectorAll('#panel-help [role="tabpanel"]').forEach(panel => {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
@@ -376,11 +389,13 @@ document.addEventListener("keydown", event => {
   }
 });
 
-const entry = document.querySelector("#guide-start");
 const guidedFlow = document.querySelector("#guided-flow");
 const normalMain = document.querySelector("#normal-main");
 const guideContent = document.querySelector("#guide-content");
 const guideTitle = document.querySelector("#guide-step-title");
+const guideFooter = document.querySelector("#guide-footer");
+const guideBack = document.querySelector(".guide-back");
+const previousPart = document.querySelector("#guide-prev-part");
 const importPanel = document.querySelector("#panel-import");
 const partsPanel = document.querySelector("#panel-parts");
 const importSection = importPanel.querySelector(".import-section");
@@ -393,11 +408,18 @@ switchView.type = "button";
 switchView.className = "guide-view-switch";
 const currentPart = document.createElement("div");
 currentPart.className = "guide-current";
-let guideStep = 0;
+let guideStep = 1;
 let guideList = false;
 let activeRow = null;
+let memoSource = null;
 const eligibleRows = () => [...rows.children].filter(row =>
-  row.querySelector(".model").value.trim() || row.querySelector(".price").value.trim());
+  row.querySelector(".model").value.trim());
+
+if (typeof ResizeObserver === "function") {
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--guide-footer-height", `${guideFooter.offsetHeight}px`);
+  }).observe(guideFooter);
+}
 
 function restoreNormalSections() {
   importPanel.append(importSection);
@@ -410,7 +432,7 @@ function restoreNormalSections() {
 
 function openNormal(returnToParts = false) {
   restoreNormalSections();
-  entry.hidden = guidedFlow.hidden = true;
+  guidedFlow.hidden = true;
   normalMain.hidden = document.querySelector(".top-bars").hidden = false;
   const tab = returnToParts ? document.querySelector("#tab-parts")
     : document.querySelector('.mode-tabs [aria-selected="true"]');
@@ -424,11 +446,12 @@ function showGuide(step, { focus = true } = {}) {
   normalMain.hidden = document.querySelector(".top-bars").hidden = true;
   totalsBar.hidden = true;
   document.body.classList.remove("has-fixed-totals");
-  entry.hidden = step !== 0;
-  guidedFlow.hidden = step === 0;
+  guidedFlow.hidden = false;
   const copyInResult = step === 3;
   guidedFlow.classList.toggle("guide-result", copyInResult);
-  document.querySelector("#guide-to-normal").hidden = copyInResult;
+  guideFooter.hidden = copyInResult;
+  guidedFlow.classList.toggle("has-guide-footer", !copyInResult);
+  guideBack.hidden = step !== 2;
   document.querySelector("#guide-memo-actions").hidden = step !== 1;
   document.querySelector("#guide-price-actions").hidden = step !== 2;
   document.querySelector("#guide-result-actions").hidden = !copyInResult;
@@ -438,9 +461,10 @@ function showGuide(step, { focus = true } = {}) {
   } else if (step === 2) {
     const eligible = eligibleRows();
     if (!eligible.includes(activeRow)) activeRow = eligible[0] ?? null;
-    if (!activeRow && !guideList) return showGuide(3);
+    if (!activeRow) guideList = true;
     workspace.classList.toggle("guide-single", !guideList);
     switchView.textContent = guideList ? "1つずつ調べる" : "一覧でまとめて見る";
+    switchView.disabled = !activeRow;
     guideContent.append(switchView);
     if (!guideList) {
       const category = activeRow.querySelector(".type").value;
@@ -468,24 +492,62 @@ function showGuide(step, { focus = true } = {}) {
     document.querySelector("#guide-price-next").hidden = guideList;
     document.querySelector("#guide-price-skip").hidden = guideList;
     document.querySelector("#guide-list-done").hidden = !guideList;
+    previousPart.hidden = guideList;
+    previousPart.disabled = eligible.indexOf(activeRow) < 1;
     priceStatus.textContent = "";
   } else if (copyInResult) {
     guideContent.append(summary, memoSection);
   }
 
-  if (step) guideTitle.textContent = `ステップ${step}／3 ${["", "パーツを控える", "価格を調べる", "結果"][step]}`;
+  [...guideTitle.children].forEach((label, index) => {
+    if (index === step - 1) label.setAttribute("aria-current", "step");
+    else label.removeAttribute("aria-current");
+  });
   window.scrollTo(0, 0);
-  if (focus) (step ? guideTitle : document.querySelector("#start-appraisal")).focus({ preventScroll: true });
+  if (focus) guideTitle.focus({ preventScroll: true });
+  saveAppraisal();
 }
 
-document.querySelector("#start-appraisal").addEventListener("click", () => showGuide(1));
-document.querySelector("#open-normal").addEventListener("click", () => openNormal());
-document.querySelector("#guide-to-normal").addEventListener("click", () => openNormal(guideStep === 2));
-document.querySelector("#guide-edit").addEventListener("click", () => openNormal(true));
-document.querySelector("#return-guided").addEventListener("click", () => showGuide(guideStep));
+function restoreMemoFromParts() {
+  const noted = parts.filter(part => part.model.trim());
+  const lines = noted.map(part => `${part.type}：${part.model.trim()}`);
+  importText.value = lines.length ? lines.join("\n") : importText.defaultValue;
+  importStatus.textContent = "";
+  memoSource = noted.map(partKey);
+}
+
+function partKey({ type, model }) {
+  return JSON.stringify([type, model.trim()]);
+}
+
+document.querySelector("#guide-to-normal").addEventListener("click", () => openNormal(guideStep !== 1));
+document.querySelector("#return-guided").addEventListener("click", () => {
+  if (guideStep === 1 && importText.value === importText.defaultValue && eligibleRows().length) restoreMemoFromParts();
+  showGuide(guideStep);
+});
+document.querySelector("#guide-back-memo").addEventListener("click", () => {
+  restoreMemoFromParts();
+  showGuide(1);
+});
+document.querySelector("#guide-back-price").addEventListener("click", () => showGuide(2));
+previousPart.addEventListener("click", () => {
+  const eligible = eligibleRows();
+  const previous = eligible[eligible.indexOf(activeRow) - 1];
+  if (!previous) return;
+  activeRow = previous;
+  showGuide(2);
+});
+
 document.querySelector("#guide-import").addEventListener("click", () => {
-  if (!importParts()) return;
-  // 通常モードで入力済みのパーツも、共有リストの順番で確認する。
+  const imported = readMemo(importText.value);
+  if (!imported.length) {
+    importStatus.textContent = "取り込む行がありません（空行は除外します）。";
+    importStatus.scrollIntoView?.({ block: "nearest" });
+    return;
+  }
+  applyGuideMemo(imported);
+  memoSource = null;
+  importStatus.textContent = "";
   activeRow = eligibleRows()[0];
   guideList = false;
   showGuide(2);
@@ -511,7 +573,7 @@ function advancePart(skipPrice) {
     price.value = "";
     update();
   }
-  activeRow = nextRow ?? null;
+  if (nextRow) activeRow = nextRow;
   showGuide(nextRow ? 2 : 3);
 }
 
@@ -526,18 +588,21 @@ document.querySelector("#guide-list-done").addEventListener("click", () => {
   }
   showGuide(3);
 });
-document.querySelector("#guide-restart").addEventListener("click", () => {
-  rows.replaceChildren();
-  parts.length = 0;
+function resetAppraisal() {
+  pendingAppraisal = null;
+  resumePanel.hidden = true;
   kake.value = kake.defaultValue;
   importText.value = importText.defaultValue;
   importStatus.textContent = "";
   document.querySelector("#parts-import-status").textContent = "";
   guideList = false;
   activeRow = null;
-  TYPES.slice(0, 8).forEach(type => addPart(type, false));
+  memoSource = null;
+  replaceRows(starterRows);
   showGuide(1);
-});
+  clearSavedAppraisal();
+}
+document.querySelector("#guide-restart").addEventListener("click", resetAppraisal);
 kake.addEventListener("input", update);
 document.querySelector("#print").addEventListener("click", () => window.print());
 document.querySelector("#copy").addEventListener("click", async () => {
@@ -559,3 +624,120 @@ document.querySelector("#copy").addEventListener("click", async () => {
     ? "査定メモをコピーしました。"
     : "自動コピーできませんでした。選択中のメモを Ctrl+C（Macは⌘+C）、スマホは選択メニューからコピーしてください。";
 });
+
+const STORAGE_KEY = "pc-parts-total-tool.appraisal.v1";
+const resumePanel = document.querySelector("#resume-appraisal");
+const starterRows = TYPES.slice(0, 8).map(type => ({ type }));
+let pendingAppraisal = loadSavedAppraisal();
+let replacingRows = false;
+
+function readRows() {
+  return parts.map(({ type, model, state }, index) => ({
+    type, model, state, priceText: rows.children[index].querySelector(".price").value
+  }));
+}
+
+function applyGuideMemo(imported) {
+  const existing = parts.map((part, index) => ({ part, row: rows.children[index] }))
+    .filter(({ part, row }) => part.model.trim() || row.querySelector(".price").value.trim() || part.state !== "不明");
+  let ordered = existing.concat(imported);
+  if (memoSource) {
+    const previousKeys = [...memoSource];
+    const consumePrevious = key => {
+      const index = previousKeys.indexOf(key);
+      if (index === -1) return false;
+      previousKeys.splice(index, 1);
+      return true;
+    };
+    // 復元したメモの行だけを置き換え、通常モードで追加された行も残す。
+    ordered = imported.map(entry => {
+      const key = partKey(entry);
+      consumePrevious(key);
+      const match = existing.findIndex(({ part }) => partKey(part) === key);
+      return match === -1 ? entry : existing.splice(match, 1)[0];
+    }).concat(existing.filter(({ part }) => !consumePrevious(partKey(part))));
+  }
+  replacingRows = true;
+  rows.replaceChildren();
+  parts.length = 0;
+  for (const entry of ordered) {
+    if (entry.row) {
+      parts.push(entry.part);
+      rows.append(entry.row);
+    } else {
+      addPart(entry.type, false, entry.model);
+    }
+  }
+  replacingRows = false;
+  update();
+}
+
+function replaceRows(entries) {
+  replacingRows = true;
+  rows.replaceChildren();
+  parts.length = 0;
+  for (const { type, model, state, priceText } of entries) addPart(type, false, model, state, priceText);
+  replacingRows = false;
+  update();
+}
+
+function clearSavedAppraisal() {
+  try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* 保存できない端末でも査定は続けられる。 */ }
+}
+
+function loadSavedAppraisal() {
+  try {
+    const data = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    if (!data || !Array.isArray(data.rows) || typeof data.memo !== "string" || typeof data.kake !== "string") return null;
+    if (!data.rows.every(row => row && TYPES.includes(row.type) && STATES.includes(row.state) &&
+        typeof row.model === "string" && typeof row.priceText === "string")) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function saveAppraisal() {
+  if (pendingAppraisal || replacingRows) return;
+  const entries = readRows();
+  const hasInput = entries.some(row => row.model.trim() || row.priceText.trim() || row.state !== "不明") ||
+    importText.value !== importText.defaultValue || kake.value !== kake.defaultValue;
+  if (!hasInput) {
+    clearSavedAppraisal();
+    return;
+  }
+  const data = {
+    rows: entries, memo: importText.value, kake: kake.value, guideStep, guideList, memoSource,
+    activeIndex: [...rows.children].indexOf(activeRow),
+    normal: !normalMain.hidden,
+    normalTab: document.querySelector('.mode-tabs [aria-selected="true"]').dataset.mode
+  };
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* 保存できない端末でも査定は続けられる。 */ }
+}
+
+document.querySelector("#resume-saved").addEventListener("click", () => {
+  const saved = pendingAppraisal;
+  if (!saved) return;
+  replaceRows(saved.rows);
+  importText.value = saved.memo;
+  kake.value = saved.kake;
+  guideStep = [1, 2, 3].includes(saved.guideStep) ? saved.guideStep : 1;
+  guideList = saved.guideList === true;
+  memoSource = Array.isArray(saved.memoSource) ? saved.memoSource : null;
+  activeRow = rows.children[saved.activeIndex] ?? null;
+  if (saved.normal) {
+    const tab = [...document.querySelectorAll(".mode-tabs button")].find(button => button.dataset.mode === saved.normalTab);
+    if (tab) selectMode(tab, { scrollToTop: false });
+    openNormal();
+  } else {
+    showGuide(guideStep);
+  }
+  resumePanel.hidden = true;
+  pendingAppraisal = null;
+  update();
+});
+document.querySelector("#discard-saved").addEventListener("click", resetAppraisal);
+
+replaceRows(starterRows);
+if (pendingAppraisal) resumePanel.hidden = false;
+else showGuide(1, { focus: false });

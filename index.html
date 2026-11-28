@@ -6,33 +6,47 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>自作PC買取｜パーツ合算ツール</title>
-  <link rel="stylesheet" href="styles.css?v=20261128-1">
-  <script src="app.js?v=20261128-1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261129-1">
+  <script src="app.js?v=20261129-1" defer></script>
   <script src="compatibility.js?v=20261125-4" defer></script>
 </head>
 <body>
-<main id="guide-start">
-  <button id="start-appraisal" class="primary" type="button">買取査定をはじめる</button>
-  <button id="open-normal" class="mode-link" type="button">通常モードで開く</button>
-</main>
+<aside id="resume-appraisal" aria-label="前回の査定" hidden>
+  <p>前回の査定の続きがあります</p>
+  <div class="actions">
+    <button id="resume-saved" class="primary" type="button">続きから</button>
+    <button id="discard-saved" type="button">最初から（消去）</button>
+  </div>
+</aside>
 <main id="guided-flow" hidden>
   <div class="guide-heading">
-    <h1 id="guide-step-title" tabindex="-1"></h1>
     <button id="guide-to-normal" class="mode-link" type="button">通常モードで開く</button>
+    <h1 id="guide-step-title" tabindex="-1">
+      <span aria-current="step">①控える</span>
+      <span>②調べる</span>
+      <span>③結果</span>
+    </h1>
+  </div>
+  <div class="guide-back actions" hidden>
+    <button id="guide-back-memo" type="button">①控えるに戻る</button>
+    <button id="guide-prev-part" type="button">前のパーツへ</button>
   </div>
   <div id="guide-content"></div>
-  <div id="guide-memo-actions" hidden>
-    <button id="guide-import" class="primary" type="button">次へ</button>
-  </div>
-  <div id="guide-price-actions" hidden>
-    <button id="guide-price-next" class="primary" type="button">このパーツの価格を入れたら次へ</button>
-    <button id="guide-price-skip" type="button">次へ（価格なしで進む）</button>
-    <button id="guide-list-done" class="primary" type="button" hidden>結果を見る</button>
-    <p id="guide-price-status" class="hint" role="status"></p>
+  <p class="privacy">入力内容はこの端末の中にだけ保存され、外部へ送信されません。共有のパソコンでは、査定が終わったら『最初からやり直す』で消してください</p>
+  <div id="guide-footer" hidden>
+    <div id="guide-memo-actions" hidden>
+      <button id="guide-import" class="primary" type="button">次へ</button>
+    </div>
+    <div id="guide-price-actions" hidden>
+      <button id="guide-price-next" class="primary" type="button">このパーツの価格を入れたら次へ</button>
+      <button id="guide-price-skip" type="button">次へ（価格なしで進む）</button>
+      <button id="guide-list-done" class="primary" type="button" hidden>結果を見る</button>
+      <p id="guide-price-status" class="hint" role="status"></p>
+    </div>
   </div>
   <div id="guide-result-actions" class="actions" hidden>
+    <button id="guide-back-price" type="button">②調べるに戻る</button>
     <button id="guide-restart" type="button">最初からやり直す</button>
-    <button id="guide-edit" type="button">通常モードで開く（修正用）</button>
   </div>
 </main>
 <div class="top-bars" hidden>
@@ -54,6 +68,7 @@
     <strong>合算は売価の合計であり、査定額そのものではありません。</strong>
     <span>買取目安は参考値です。状態・動作・付属品を確認し、最終判断は人が行ってください。</span>
   </aside>
+  <p class="privacy">入力内容はこの端末の中にだけ保存され、外部へ送信されません。共有のパソコンでは、査定が終わったら『最初からやり直す』で消してください</p>
   <div id="panel-compatibility" class="mode-panel" role="tabpanel" aria-labelledby="tab-compatibility" hidden>
   <details class="compatibility-section">
     <summary>互換性チェック</summary>
@@ -151,7 +166,7 @@ GPU：
     <p id="parts-import-status" class="hint" role="status"></p>
     <div id="rows"></div>
     <p id="empty" class="hint" hidden>パーツがありません。「パーツを追加」から入力してください。</p>
-    <p class="privacy">入力内容はこの画面内だけで処理し、保存・自動送信しません。再読み込みで消えます。<br>検索リンク・順次／一括オープンを使うと、その行の型番が各リンク先サイトに送信されます。「この型番を調べる」はGoogleに送信します（別タブ）。価格・状態は送信しません。<br>「次のサイトを開く」はオークフリー、パソコン工房、ドスパラを1クリックにつき1サイトずつ開きます。型番を変更すると順番は最初に戻ります。</p>
+    <p class="privacy">検索リンク・順次／一括オープンを使うと、その行の型番が各リンク先サイトに送信されます。「この型番を調べる」はGoogleに送信します（別タブ）。価格・状態は送信しません。<br>「次のサイトを開く」はオークフリー、パソコン工房、ドスパラを1クリックにつき1サイトずつ開きます。型番を変更すると順番は最初に戻ります。</p>
   </section>
   <section class="summary" aria-labelledby="summary-title">
     <div class="total"><h2 id="summary-title">売価合算</h2><p class="money"><span id="sum">0</span><small> 円</small></p><p id="price-status" class="hint"></p><p class="kake-description hint">5掛け（売価の50%）</p></div>

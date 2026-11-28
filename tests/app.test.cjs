@@ -9,9 +9,9 @@ const dom = new JSDOM(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), {
 });
 const { window } = dom;
 const document = window.document;
-window.eval(fs.readFileSync(path.join(root, 'app.js'), 'utf8'));
 window.scrollTo = () => {};
-document.querySelector('#open-normal').click();
+window.eval(fs.readFileSync(path.join(root, 'app.js'), 'utf8'));
+document.querySelector('#guide-to-normal').click();
 const $ = selector => document.querySelector(selector);
 const set = (selector, value, event = 'input') => {
   $(selector).value = value;
@@ -114,9 +114,12 @@ function check(callback) { callback(); assertions++; }
   check(() => assert.equal(document.querySelectorAll('.links details').length, 0));
   check(() => assert.ok(!$('#memo').value.includes('Core i7')));
   set('#part-1-price', '0');
+  check(() => assert.match($('#memo').value, /全0行・価格未入力0行/));
+  set('#part-1-model', '件数テスト用');
   check(() => assert.ok($('#memo').value.includes('採用価格：0円')));
   set('#part-1-price', '');
   check(() => assert.ok($('#memo').value.includes('採用価格：未入力')));
+  set('#part-1-model', '');
   for (const value of ['-1', '1.5', '1e3', '1,00', 'abc', '9007199254740992']) {
     set('#part-1-price', value);
     check(() => assert.equal(text('#sum'), '計算不可'));

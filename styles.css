@@ -124,14 +124,24 @@ html:has(.has-fixed-totals) { scroll-padding-bottom: var(--totals-height, 120px)
 @media (max-width: 540px) { .mode-tabs { padding: 6px 8px; gap: 4px; } .mode-tabs button { padding: 8px 3px; } .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .fields .field-type { grid-column: 1 / -1; } .fields .field-model { grid-column: 1 / -1; } }
 @media print { .top-bars, #panel-help { display: none !important; } .has-fixed-totals { padding-bottom: 0; } #panel-parts[hidden] { display: block !important; } }
 
-#guide-start { position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100svh; }
-#start-appraisal { padding: 20px 28px; font-size: clamp(1.2rem, 5vw, 1.65rem); }
 .mode-link { padding: 3px 5px; border: 0; background: transparent; color: #176778; font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
-#open-normal { position: absolute; top: 16px; right: 16px; }
 .normal-switch { max-width: 1220px; margin: auto; padding: 0 24px 6px; text-align: right; }
 #guided-flow { max-width: 760px; }
-.guide-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.guide-heading h1 { font-size: clamp(1.25rem, 4vw, 1.65rem); }
+.guide-heading { display: grid; justify-items: start; gap: 10px; margin-bottom: 18px; }
+.guide-heading .mode-link { justify-self: end; }
+.guide-heading h1 { display: flex; gap: 6px; font-size: clamp(1rem, 4vw, 1.4rem); }
+.guide-heading h1 span { padding: 5px 9px; border-radius: 6px; color: #40545c; }
+.guide-heading h1 [aria-current="step"] { background: #116d65; color: white; }
+#resume-appraisal { max-width: 760px; margin: 20px auto; padding: 12px 20px; }
+#resume-appraisal .actions { margin-top: 10px; }
+.guide-back { margin-bottom: 12px; }
+#guided-flow.has-guide-footer { padding-bottom: calc(var(--guide-footer-height, 130px) + 24px); }
+#guide-footer { position: fixed; inset: auto 0 0; z-index: 21; background: #eaf4f1; border-top: 1px solid #a6c8c0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
+#guide-footer > div { display: flex; flex-wrap: wrap; gap: 6px; max-width: 720px; margin: auto; align-items: center; }
+#guide-footer .primary { flex: 1 1 230px; min-height: 48px; font-size: 1.05rem; }
+#guide-price-status { flex-basis: 100%; }
+#guide-price-status:empty { display: none; }
+#guide-content :is(input, textarea) { scroll-margin-bottom: calc(var(--guide-footer-height, 130px) + 12px); }
 #guided-flow .import-section { margin-bottom: 12px; }
 #guided-flow #import-parts, #guided-flow #print { display: none; }
 .guide-view-switch { margin-bottom: 12px; }
@@ -143,11 +153,14 @@ html:has(.has-fixed-totals) { scroll-padding-bottom: var(--totals-height, 120px)
 .guide-single .field-type, .guide-single .field-model, .guide-single .row-details { display: none; }
 .guide-single .part { padding: 0; border: 0; }
 .guide-single .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#guide-price-actions, #guide-result-actions { margin-top: 12px; }
+#guide-result-actions { margin-top: 12px; }
 .guide-result .money { font-size: clamp(1.8rem, 5vw, 2.6rem); }
 @media (max-width: 540px) {
   .guide-single .fields { grid-template-columns: minmax(0, 1fr); }
   .guide-single .field-next { padding-top: 0; }
   .normal-switch { padding-inline: 8px; }
 }
-@media print { #guide-start, .guide-heading, #guide-memo-actions, #guide-price-actions, #guide-result-actions { display: none !important; } }
+@media print {
+  #resume-appraisal, .guide-heading, #guide-footer, .guide-back, #guide-result-actions { display: none !important; }
+  #guided-flow.has-guide-footer { padding-bottom: 0; }
+}
