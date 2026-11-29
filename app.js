@@ -588,21 +588,31 @@ document.querySelector("#guide-list-done").addEventListener("click", () => {
   }
   showGuide(3);
 });
-function resetAppraisal() {
+function resetAppraisal({ inNormalMode = false } = {}) {
   pendingAppraisal = null;
   resumePanel.hidden = true;
   kake.value = kake.defaultValue;
   importText.value = importText.defaultValue;
   importStatus.textContent = "";
   document.querySelector("#parts-import-status").textContent = "";
+  guideStep = 1;
   guideList = false;
   activeRow = null;
   memoSource = null;
   replaceRows(starterRows);
-  showGuide(1);
+  if (inNormalMode) openNormal(true);
+  else showGuide(1);
   clearSavedAppraisal();
 }
-document.querySelector("#guide-restart").addEventListener("click", resetAppraisal);
+document.querySelector("#guide-restart").addEventListener("click", () => resetAppraisal());
+document.querySelector("#clear-normal").addEventListener("click", () => {
+  if (!window.confirm("現在の入力と、この端末に保存した査定を消去しますか？")) return;
+  for (const input of document.querySelectorAll("#compat-cpu, #compat-board")) {
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+  }
+  resetAppraisal({ inNormalMode: true });
+});
 kake.addEventListener("input", update);
 document.querySelector("#print").addEventListener("click", () => window.print());
 document.querySelector("#copy").addEventListener("click", async () => {
@@ -736,7 +746,7 @@ document.querySelector("#resume-saved").addEventListener("click", () => {
   pendingAppraisal = null;
   update();
 });
-document.querySelector("#discard-saved").addEventListener("click", resetAppraisal);
+document.querySelector("#discard-saved").addEventListener("click", () => resetAppraisal());
 
 replaceRows(starterRows);
 if (pendingAppraisal) resumePanel.hidden = false;
