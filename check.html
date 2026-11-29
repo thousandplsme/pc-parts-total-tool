@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PC状態チェック</title>
+  <style>
+    :root { color-scheme: light; --blue: #004098; --light-blue: #edf4ff; --border: #b4c2d4; font: 112.5%/1.6 system-ui, "Meiryo", sans-serif; color: #434343; background: #F8F8F8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 980px; margin: auto; padding: 24px 16px 40px; }
+    h1, h2 { color: #232323; line-height: 1.3; margin: 0 0 8px; }
+    h2 { font-size: 1.25rem; }
+    p { margin: 0 0 12px; }
+    .card { margin: 16px 0; padding: clamp(14px, 3vw, 24px); border: 1px solid var(--border); border-radius: 10px; background: white; }
+    button, .choices label { font: inherit; font-weight: 650; border: 1px solid var(--border); border-radius: 6px; background: white; color: var(--blue); padding: 7px 12px; cursor: pointer; }
+    button:hover, .choices label:hover { background: var(--light-blue); }
+    button.primary { background: var(--blue); color: white; border-color: var(--blue); }
+    button:disabled { opacity: .55; cursor: default; }
+    :focus-visible, .choices input:focus-visible + label { outline: 3px solid #2668b6; outline-offset: 3px; }
+    .controls, .choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .choices { padding: 0; border: 0; margin: 14px 0 0; min-width: 0; }
+    .choices legend { font-weight: 650; padding: 0 0 5px; }
+    .choices input, .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    .choices input:checked + label, .result-state { background: #e6ebf1; color: #333e4c; border-color: #566476; }
+    .choices input[value="OK"]:checked + label, .result-state[data-state="OK"] { background: #e3f2eb; color: #14583d; border-color: #287451; }
+    .choices input[value="気になる"]:checked + label, .result-state[data-state="気になる"] { background: #fff1d9; color: #6b4200; border-color: #987020; }
+    .help { font-size: .92rem; }
+    .readout { min-height: 1.6em; margin: 8px 0 0; }
+    #pixel-test { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
+    #pixel-screen { position: absolute; inset: 0; background: black; cursor: crosshair; outline: none; }
+    #pixel-close { position: absolute; top: 10px; right: 10px; opacity: 0; }
+    #pixel-screen:focus-visible #pixel-close, #pixel-close:hover, #pixel-close:focus { opacity: 1; }
+    @media (pointer: coarse) { #pixel-close { opacity: 1; } }
+    #keys { background: var(--light-blue); padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .key-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    kbd { display: grid; place-items: center; padding: 2px 5px; min-width: 1.7em; border: 1px solid var(--border); border-radius: 4px; background: white; font: 650 .82rem/1.6 system-ui, sans-serif; }
+    kbd.tested { background: #d8e8ff; color: #003575; }
+    kbd.pressed { background: var(--blue); color: white; }
+    #mouse-area { position: relative; display: grid; place-items: center; min-height: clamp(170px, 35vw, 260px); overflow: hidden; border: 2px dashed #5982b5; border-radius: 8px; background: var(--light-blue); text-align: center; cursor: crosshair; user-select: none; }
+    #mouse-dot { position: absolute; width: 13px; height: 13px; border: 2px solid white; border-radius: 50%; background: var(--blue); transform: translate(-50%, -50%); pointer-events: none; }
+    .mouse-stats { display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 8px 0 0; }
+    .mouse-stats div { display: flex; gap: 6px; }
+    .mouse-stats dd { margin: 0; font-weight: 700; }
+    meter { width: min(100%, 460px); height: 28px; vertical-align: middle; accent-color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
+    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #cbd4e0; }
+    thead { background: var(--light-blue); color: #232323; }
+    .result-state { display: inline-block; border: 1px solid; border-radius: 5px; padding: 0 7px; white-space: nowrap; }
+    @media print {
+      @page { margin: 16mm; }
+      :root { background: white; color: black; font-size: 11pt; }
+      main { max-width: none; margin: 0; padding: 0; }
+      header p, .test-item, .result-actions, dialog { display: none !important; }
+      .card { border: 0; padding: 0; margin: 14pt 0 0; }
+      table { margin: 0; }
+      tr { break-inside: avoid; }
+      .result-state[data-state] { color: black; background: white; border: 0; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PC状態チェック</h1>
+    <p>上から順に動作を確認し、各項目の状態を選んでください。選んだ結果はページ下部で確認できます。</p>
+  </header>
+  <section class="card test-item" aria-labelledby="pixels-title">
+    <h2 id="pixels-title">1. 液晶ドット抜け</h2>
+    <p>クリックまたはキー操作で表示色を切り替えます。Escキーで元の画面に戻ります。</p>
+    <button class="primary" id="pixel-start" type="button">全画面で表示</button>
+  </section>
+  <section class="card test-item" aria-labelledby="keyboard-title">
+    <h2 id="keyboard-title">2. キーボード</h2>
+    <p id="keys-help">下のキー表示欄をクリックしてからキーを押してください。押すと濃い青、離すと確認済みの薄い青になります。TabまたはEscで欄から移動できます。</p>
+    <div id="keys" tabindex="0" aria-label="キーボードの確認欄" aria-describedby="keys-help">
+      <div id="key-layout" aria-hidden="true"></div>
+      <p class="readout" id="key-name" role="status">押したキー：—</p>
+    </div>
+  </section>
+  <section class="card test-item" aria-labelledby="mouse-title">
+    <h2 id="mouse-title">3. マウス</h2>
+    <p>枠内でポインターを動かし、左・右クリックとホイールの上下を確認してください。</p>
+    <div id="mouse-area">この枠の中で操作してください<span id="mouse-dot" hidden></span></div>
+    <dl class="mouse-stats">
+      <div><dt>左クリック</dt><dd id="mouse-left">0</dd></div>
+      <div><dt>右クリック</dt><dd id="mouse-right">0</dd></div>
+      <div><dt>ホイール上</dt><dd id="mouse-up">0</dd></div>
+      <div><dt>ホイール下</dt><dd id="mouse-down">0</dd></div>
+    </dl>
+    <p class="readout" id="mouse-range">移動範囲：—</p>
+  </section>
+  <section class="card test-item" aria-labelledby="speakers-title">
+    <h2 id="speakers-title">4. スピーカー</h2>
+    <p>音量を下げてから、各ボタンを押して聞こえる方向を確認してください。</p>
+    <div class="controls" id="speaker-controls">
+      <button type="button" data-pan="-1">左から音を出す</button>
+      <button type="button" data-pan="1">右から音を出す</button>
+      <button type="button" data-pan="0">両方から音を出す</button>
+    </div>
+    <p class="readout" id="speaker-status" role="status"></p>
+  </section>
+  <section class="card test-item" aria-labelledby="mic-title">
+    <h2 id="mic-title">5. マイク</h2>
+    <p>許可したら声を出し、バーの反応を確認してください。音声は録音・保存・送信されません。</p>
+    <div class="controls">
+      <button class="primary" id="mic-start" type="button">マイクの確認をはじめる</button>
+      <button id="mic-stop" type="button" hidden>マイクの確認を終了</button>
+    </div>
+    <p class="readout" id="mic-status" role="status">マイクは停止中です。</p>
+    <label for="mic-level">入力レベル</label>
+    <meter id="mic-level" min="0" max="100" value="0"></meter>
+  </section>
+  <section class="card test-item" aria-labelledby="drive-title">
+    <h2 id="drive-title">6. CD／DVDドライブ（読み込み確認）</h2>
+    <p>CDまたはDVDを入れ、エクスプローラーでドライブを開きます。ディスクの中身が表示されるか確認してください。</p>
+  </section>
+  <section class="card" aria-labelledby="results-title">
+    <h2 id="results-title">結果</h2>
+    <table>
+      <thead><tr><th scope="col">チェック項目</th><th scope="col">状態</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <div class="controls result-actions">
+      <button class="primary" id="print" type="button">結果を印刷／PDFで保存</button>
+      <button id="reset" type="button">最初からやり直す</button>
+    </div>
+  </section>
+</main>
+<dialog id="pixel-test" aria-label="液晶ドット抜けの単色表示">
+  <div id="pixel-screen" tabindex="0" aria-label="クリックまたはキーで色を切替。Escで終了。">
+    <button id="pixel-close" type="button">終了（Esc）</button>
+    <span class="sr-only" id="pixel-name" role="status"></span>
+  </div>
+</dialog>
+<script>
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const states = ["OK", "気になる", "未確認"];
+  const resetChoices = [];
+
+  document.querySelectorAll(".test-item").forEach((section, index) => {
+    const heading = section.querySelector("h2").textContent.replace(/^\d+\. /, "");
+    const row = byId("results").insertRow();
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = heading;
+    row.append(name);
+    const status = document.createElement("span");
+    status.className = "result-state";
+    row.insertCell().append(status);
+    const choices = document.createElement("fieldset");
+    choices.className = "choices";
+    const legend = document.createElement("legend");
+    legend.textContent = "確認結果";
+    choices.append(legend);
+    function showState(state) {
+      status.textContent = state;
+      status.dataset.state = state;
+    }
+    states.forEach((state, choice) => {
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.id = `item-${index}-state-${choice}`;
+      input.name = `item-${index}`;
+      input.value = state;
+      const label = document.createElement("label");
+      label.htmlFor = input.id;
+      label.textContent = state;
+      input.addEventListener("change", () => showState(state));
+      choices.append(input, label);
+      if (state === "未確認") {
+        const reset = () => { input.checked = true; showState(state); };
+        resetChoices.push(reset);
+        reset();
+      }
+    });
+    section.append(choices);
+  });
+
+  const pixelTest = byId("pixel-test");
+  const pixelScreen = byId("pixel-screen");
+  const pixelStart = byId("pixel-start");
+  const colors = [
+    ["黒", "#000000"], ["白", "#FFFFFF"], ["赤", "#FF0000"],
+    ["緑", "#00FF00"], ["青", "#0000FF"], ["グレー", "#808080"]
+  ];
+  let colorIndex = 0;
+  function showColor() {
+    const [name, color] = colors[colorIndex];
+    pixelScreen.style.backgroundColor = color;
+    byId("pixel-name").textContent = name;
+  }
+  function nextColor() {
+    colorIndex = (colorIndex + 1) % colors.length;
+    showColor();
+  }
+  function closePixels() {
+    if (pixelTest.open) pixelTest.close();
+    if (document.fullscreenElement === pixelScreen) document.exitFullscreen().catch(() => {});
+    pixelStart.focus();
+  }
+  pixelStart.addEventListener("click", () => {
+    colorIndex = 0;
+    showColor();
+    pixelTest.showModal();
+    pixelScreen.focus();
+    pixelScreen.requestFullscreen?.().then(() => {
+      if (!pixelTest.open) document.exitFullscreen().catch(() => {});
+    }).catch(() => { /* 全画面にできない環境でもブラウザ内を単色で覆う。 */ });
+  });
+  pixelScreen.addEventListener("click", nextColor);
+  pixelScreen.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePixels();
+    } else if (event.key !== "Tab" && !event.repeat && event.target === pixelScreen) {
+      event.preventDefault();
+      nextColor();
+    }
+  });
+  byId("pixel-close").addEventListener("click", event => {
+    event.stopPropagation();
+    closePixels();
+  });
+  pixelTest.addEventListener("cancel", event => {
+    event.preventDefault();
+    closePixels();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && pixelTest.open) closePixels();
+  });
+
+  const keyRows = [
+    ["Escape:Esc", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)],
+    [...Array.from("1234567890", key => `Digit${key}:${key}`), "Minus:-", "Equal:=", "Backspace"],
+    ["Tab", "QWERTYUIOP", "BracketLeft:[", "BracketRight:]"],
+    ["CapsLock:Caps", "ASDFGHJKL", "Semicolon:;", "Quote:'", "Enter"],
+    ["ShiftLeft:Shift", "ZXCVBNM", "Comma:,", "Period:.", "Slash:/", "ShiftRight:Shift"],
+    ["ControlLeft:Ctrl", "MetaLeft:Win", "AltLeft:Alt", "Space", "AltRight:Alt", "ControlRight:Ctrl",
+      "ArrowLeft:←", "ArrowUp:↑", "ArrowDown:↓", "ArrowRight:→"]
+  ];
+  const keys = new Map();
+  for (const group of keyRows) {
+    const row = document.createElement("div");
+    row.className = "key-row";
+    const definitions = group.flatMap(key => /^[A-Z]{2,}$/.test(key) ? Array.from(key, char => `Key${char}:${char}`) : [key]);
+    for (const definition of definitions) {
+      const [code, label = code] = definition.split(":");
+      const key = document.createElement("kbd");
+      key.textContent = label;
+      keys.set(code, key);
+      row.append(key);
+    }
+    byId("key-layout").append(row);
+  }
+  const keyboard = byId("keys");
+  keyboard.addEventListener("keydown", event => {
+    const key = keys.get(event.code);
+    key?.classList.add("tested", "pressed");
+    const name = event.key === " " ? "Space" : event.key;
+    byId("key-name").textContent = `押したキー：${name || event.code}`;
+    if (event.key === "Escape") keyboard.blur();
+    else if (event.key !== "Tab") event.preventDefault();
+  });
+  keyboard.addEventListener("keyup", event => keys.get(event.code)?.classList.remove("pressed"));
+  function releaseKeys() {
+    keys.forEach(key => key.classList.remove("pressed"));
+  }
+  keyboard.addEventListener("blur", releaseKeys);
+  window.addEventListener("blur", releaseKeys);
+
+  const mouseArea = byId("mouse-area");
+  const dot = byId("mouse-dot");
+  const counts = { left: 0, right: 0, up: 0, down: 0 };
+  let range = null;
+  function countMouse(action) {
+    byId(`mouse-${action}`).textContent = ++counts[action];
+  }
+  mouseArea.addEventListener("contextmenu", event => event.preventDefault());
+  mouseArea.addEventListener("pointerdown", event => {
+    if (event.button === 0) countMouse("left");
+    if (event.button === 2) countMouse("right");
+  });
+  mouseArea.addEventListener("wheel", event => {
+    if (event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    countMouse(event.deltaY < 0 ? "up" : "down");
+  }, { passive: false });
+  mouseArea.addEventListener("pointermove", event => {
+    const bounds = mouseArea.getBoundingClientRect();
+    const percent = (offset, size) => Math.round(Math.max(0, Math.min(100, offset / size * 100)));
+    const x = percent(event.clientX - bounds.left, bounds.width);
+    const y = percent(event.clientY - bounds.top, bounds.height);
+    if (!range) range = { left: x, right: x, top: y, bottom: y };
+    range.left = Math.min(range.left, x);
+    range.right = Math.max(range.right, x);
+    range.top = Math.min(range.top, y);
+    range.bottom = Math.max(range.bottom, y);
+    dot.hidden = false;
+    dot.style.left = `${x}%`;
+    dot.style.top = `${y}%`;
+    byId("mouse-range").textContent = `移動範囲：横 ${range.left}〜${range.right}% ／ 縦 ${range.top}〜${range.bottom}%`;
+  });
+
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  const speakerStatus = byId("speaker-status");
+  let speakerContext;
+  let currentTone;
+  let speakerRequest = 0;
+  byId("speaker-controls").addEventListener("click", async event => {
+    const button = event.target.closest("[data-pan]");
+    if (!button) return;
+    if (!Audio) {
+      speakerStatus.textContent = "このブラウザーではテスト音を再生できません。";
+      return;
+    }
+    const request = ++speakerRequest;
+    try {
+      speakerContext ||= new Audio();
+      await speakerContext.resume();
+      if (request !== speakerRequest) return;
+      currentTone?.stop();
+      const tone = speakerContext.createOscillator();
+      const gain = speakerContext.createGain();
+      const pan = speakerContext.createStereoPanner();
+      const start = speakerContext.currentTime;
+      pan.pan.value = Number(button.dataset.pan);
+      tone.frequency.value = 523.25;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(.16, start + .04);
+      gain.gain.linearRampToValueAtTime(.16, start + .32);
+      gain.gain.linearRampToValueAtTime(0, start + .48);
+      tone.connect(gain).connect(pan).connect(speakerContext.destination);
+      currentTone = tone;
+      const playing = { "-1": "左", "1": "右", "0": "両方" }[button.dataset.pan];
+      speakerStatus.textContent = `再生中：${playing}`;
+      tone.onended = () => {
+        gain.disconnect();
+        pan.disconnect();
+        if (currentTone !== tone) return;
+        currentTone = null;
+        speakerStatus.textContent = `再生終了：${playing}`;
+      };
+      tone.start(start);
+      tone.stop(start + .48);
+    } catch {
+      if (request === speakerRequest) speakerStatus.textContent = "テスト音を再生できませんでした。ブラウザーと音声出力の設定を確認してください。";
+    }
+  });
+
+  const micStart = byId("mic-start");
+  const micStop = byId("mic-stop");
+  const micStatus = byId("mic-status");
+  const micLevel = byId("mic-level");
+  let micCheck = null;
+  function stopMic(message = "マイクは停止中です。") {
+    const check = micCheck;
+    micCheck = null;
+    if (check) {
+      cancelAnimationFrame(check.frame);
+      check.stream?.getTracks().forEach(track => track.stop());
+      check.context?.close().catch(() => {});
+    }
+    micLevel.value = 0;
+    micStart.disabled = false;
+    micStop.hidden = true;
+    micStatus.textContent = message;
+  }
+  micStop.addEventListener("click", () => stopMic());
+  micStart.addEventListener("click", async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !Audio) {
+      micStatus.textContent = "このブラウザーではマイクを使えません。ファイルを直接開いたときのマイク利用に対応したブラウザーでお試しください。";
+      return;
+    }
+    const check = {};
+    micCheck = check;
+    micStart.disabled = true;
+    micStop.hidden = false;
+    micStatus.textContent = "マイクの許可を待っています。";
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (micCheck !== check) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      check.stream = stream;
+      stream.getAudioTracks().forEach(track => track.addEventListener("ended", () => {
+        if (micCheck === check) stopMic("マイクの入力が切断されました。接続を確認してください。");
+      }));
+      check.context = new Audio();
+      await check.context.resume();
+      if (micCheck !== check) return;
+      const analyser = check.context.createAnalyser();
+      check.context.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      micStatus.textContent = "確認中です。声を出してバーの反応を確認してください。";
+      function refreshLevel() {
+        analyser.getFloatTimeDomainData(samples);
+        const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+        micLevel.value = Math.min(100, Math.round(rms * 400));
+        check.frame = requestAnimationFrame(refreshLevel);
+      }
+      refreshLevel();
+    } catch (error) {
+      if (micCheck !== check) return;
+      const messages = {
+        NotAllowedError: "マイクの利用が許可されませんでした。ブラウザーやOSのマイク設定を確認してください。",
+        NotFoundError: "マイクが見つかりません。接続を確認してください。",
+        NotReadableError: "マイクを使えませんでした。他のアプリの使用状況や接続を確認してください。"
+      };
+      stopMic(messages[error.name] || "マイクを開始できませんでした。接続とブラウザーの設定を確認してください。");
+    }
+  });
+  window.addEventListener("pagehide", () => stopMic());
+
+  byId("print").addEventListener("click", () => window.print());
+  byId("reset").addEventListener("click", () => {
+    resetChoices.forEach(reset => reset());
+    keys.forEach(key => key.classList.remove("tested", "pressed"));
+    byId("key-name").textContent = "押したキー：—";
+    Object.keys(counts).forEach(action => {
+      counts[action] = 0;
+      byId(`mouse-${action}`).textContent = "0";
+    });
+    range = null;
+    dot.hidden = true;
+    byId("mouse-range").textContent = "移動範囲：—";
+    speakerRequest++;
+    currentTone?.stop();
+    currentTone = null;
+    speakerStatus.textContent = "";
+    stopMic();
+    window.scrollTo(0, 0);
+  });
+</script>
+</body>
+</html>
