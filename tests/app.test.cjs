@@ -11,7 +11,6 @@ const { window } = dom;
 const document = window.document;
 window.scrollTo = () => {};
 window.eval(fs.readFileSync(path.join(root, 'app.js'), 'utf8'));
-document.querySelector('#guide-to-normal').click();
 const $ = selector => document.querySelector(selector);
 const set = (selector, value, event = 'input') => {
   $(selector).value = value;

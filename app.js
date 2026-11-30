@@ -438,14 +438,14 @@ function restoreNormalSections() {
   currentPart.remove();
 }
 
-function openNormal(returnToParts = false) {
+function openNormal(returnToParts = false, { focus = true } = {}) {
   restoreNormalSections();
   guidedFlow.hidden = true;
   normalMain.hidden = document.querySelector(".top-bars").hidden = false;
   const tab = returnToParts ? document.querySelector("#tab-parts")
     : document.querySelector('.mode-tabs [aria-selected="true"]');
   selectMode(tab);
-  tab.focus({ preventScroll: true });
+  if (focus) tab.focus({ preventScroll: true });
 }
 
 function showGuide(step, { focus = true } = {}) {
@@ -597,8 +597,6 @@ document.querySelector("#guide-list-done").addEventListener("click", () => {
   showGuide(3);
 });
 function resetAppraisal({ inNormalMode = false } = {}) {
-  pendingAppraisal = null;
-  resumePanel.hidden = true;
   kake.value = kake.defaultValue;
   importText.value = importText.defaultValue;
   importStatus.textContent = "";
@@ -609,6 +607,7 @@ function resetAppraisal({ inNormalMode = false } = {}) {
   memoSource = null;
   resetBundleSearch();
   replaceRows(starterRows);
+  update();
   if (inNormalMode) openNormal(true);
   else showGuide(1);
   clearSavedAppraisal();
@@ -687,9 +686,7 @@ bundleCopy.addEventListener("click", async () => {
 updateBundleSearch();
 
 const STORAGE_KEY = "pc-parts-total-tool.appraisal.v1";
-const resumePanel = document.querySelector("#resume-appraisal");
 const starterRows = TYPES.slice(0, 8).map(type => ({ type }));
-let pendingAppraisal = loadSavedAppraisal();
 let replacingRows = false;
 
 function readRows() {
@@ -739,7 +736,6 @@ function replaceRows(entries) {
   parts.length = 0;
   for (const { type, model, state, priceText } of entries) addPart(type, false, model, state, priceText);
   replacingRows = false;
-  update();
 }
 
 function clearSavedAppraisal() {
@@ -759,7 +755,7 @@ function loadSavedAppraisal() {
 }
 
 function saveAppraisal() {
-  if (pendingAppraisal || replacingRows) return;
+  if (replacingRows) return;
   const entries = readRows();
   const hasInput = entries.some(row => row.model.trim() || row.priceText.trim() || row.state !== "不明") ||
     importText.value !== importText.defaultValue || kake.value !== kake.defaultValue;
@@ -776,29 +772,15 @@ function saveAppraisal() {
   try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* 保存できない端末でも査定は続けられる。 */ }
 }
 
-document.querySelector("#resume-saved").addEventListener("click", () => {
-  const saved = pendingAppraisal;
-  if (!saved) return;
-  replaceRows(saved.rows);
+const saved = loadSavedAppraisal();
+replaceRows(saved?.rows ?? starterRows);
+if (saved) {
   importText.value = saved.memo;
   kake.value = saved.kake;
   guideStep = [1, 2, 3].includes(saved.guideStep) ? saved.guideStep : 1;
   guideList = saved.guideList === true;
   memoSource = Array.isArray(saved.memoSource) ? saved.memoSource : null;
   activeRow = rows.children[saved.activeIndex] ?? null;
-  if (saved.normal) {
-    const tab = [...document.querySelectorAll(".mode-tabs button")].find(button => button.dataset.mode === saved.normalTab);
-    if (tab) selectMode(tab, { scrollToTop: false });
-    openNormal();
-  } else {
-    showGuide(guideStep);
-  }
-  resumePanel.hidden = true;
-  pendingAppraisal = null;
-  update();
-});
-document.querySelector("#discard-saved").addEventListener("click", () => resetAppraisal());
-
-replaceRows(starterRows);
-if (pendingAppraisal) resumePanel.hidden = false;
-else showGuide(1, { focus: false });
+}
+openNormal(true, { focus: false });
+update();

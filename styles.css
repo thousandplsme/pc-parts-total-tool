@@ -144,8 +144,6 @@ html:has(.has-fixed-totals) { scroll-padding-bottom: var(--totals-height, 120px)
 .guide-heading h1 { display: flex; gap: 6px; font-size: clamp(1rem, 4vw, 1.4rem); }
 .guide-heading h1 span { padding: 5px 9px; border-radius: 6px; color: var(--heading); }
 .guide-heading h1 [aria-current="step"] { background: var(--blue); color: white; box-shadow: inset 0 -3px var(--yellow); }
-#resume-appraisal { max-width: 760px; margin: 20px auto; padding: 12px 20px; }
-#resume-appraisal .actions { margin-top: 10px; }
 .guide-back { margin-bottom: 12px; }
 #guided-flow.has-guide-footer { padding-bottom: calc(var(--guide-footer-height, 130px) + 24px); }
 #guide-footer { position: fixed; inset: auto 0 0; z-index: 21; background: var(--pale-blue); border-top: 1px solid #b4c8e2; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
@@ -173,6 +171,6 @@ html:has(.has-fixed-totals) { scroll-padding-bottom: var(--totals-height, 120px)
   .normal-switch { padding-inline: 8px; }
 }
 @media print {
-  #resume-appraisal, .guide-heading, #guide-footer, .guide-back, #guide-result-actions { display: none !important; }
+  .guide-heading, #guide-footer, .guide-back, #guide-result-actions { display: none !important; }
   #guided-flow.has-guide-footer { padding-bottom: 0; }
 }
