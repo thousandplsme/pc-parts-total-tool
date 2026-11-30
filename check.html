@@ -28,6 +28,9 @@
     .choices input[value="気になる"]:checked + label, .result-state[data-state="気になる"] { background: #fff1d9; color: #6b4200; border-color: #987020; }
     .help { font-size: .92rem; }
     .readout { min-height: 1.6em; margin: 8px 0 0; }
+    .capacity-fields { gap: 8px 20px; }
+    .capacity-fields div > span { white-space: nowrap; }
+    .capacity-fields input { width: 10ch; font: inherit; text-align: right; }
     #pixel-test { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
     #pixel-screen { position: absolute; inset: 0; background: black; cursor: crosshair; outline: none; }
     #pixel-close { position: absolute; top: 10px; right: 10px; opacity: 0; }
@@ -100,6 +103,7 @@
       <button type="button" data-pan="0">両方から音を出す</button>
     </div>
     <p class="readout" id="speaker-status" role="status"></p>
+    <p class="help">音が出ない・小さい場合は、PC本体の音量とミュート設定も確認してください。</p>
   </section>
   <section class="card test-item" aria-labelledby="mic-title">
     <h2 id="mic-title">5. マイク</h2>
@@ -124,6 +128,17 @@
       3. 表示された場所に作られた battery-report.html を開く<br>
       4. 『DESIGN CAPACITY（設計容量）』と『FULL CHARGE CAPACITY（満充電容量）』を比べる。満充電容量が設計容量の7割を切っていたら、劣化が進んでいる目安です<br>
       ※ バッテリーがないデスクトップでは、この項目は『未確認』のままで構いません</p>
+    <div class="controls capacity-fields">
+      <div>
+        <label for="battery-design">設計容量（DESIGN CAPACITY）</label>
+        <span><input id="battery-design" type="text" inputmode="numeric" pattern="[0-9]+|[0-9]{1,3}(,[0-9]{3})+" aria-describedby="battery-design-unit"> <span id="battery-design-unit">mWh</span></span>
+      </div>
+      <div>
+        <label for="battery-full">満充電容量（FULL CHARGE CAPACITY）</label>
+        <span><input id="battery-full" type="text" inputmode="numeric" pattern="[0-9]+|[0-9]{1,3}(,[0-9]{3})+" aria-describedby="battery-full-unit"> <span id="battery-full-unit">mWh</span></span>
+      </div>
+    </div>
+    <p class="readout" id="battery-readout" role="status"></p>
   </section>
   <section class="card" aria-labelledby="results-title">
     <h2 id="results-title">結果</h2>
@@ -148,13 +163,16 @@
   const byId = id => document.getElementById(id);
   const states = ["OK", "気になる", "未確認"];
   const resetChoices = [];
+  const batterySummary = document.createElement("span");
 
   document.querySelectorAll(".test-item").forEach((section, index) => {
-    const heading = section.querySelector("h2").textContent.replace(/^\d+\. /, "");
+    const title = section.querySelector("h2");
+    const heading = title.textContent.replace(/^\d+\. /, "");
     const row = byId("results").insertRow();
     const name = document.createElement("th");
     name.scope = "row";
     name.textContent = heading;
+    if (title.id === "battery-title") name.append(batterySummary);
     row.append(name);
     const status = document.createElement("span");
     status.className = "result-state";
@@ -187,6 +205,28 @@
     });
     section.append(choices);
   });
+
+  const batteryDesign = byId("battery-design");
+  const batteryFull = byId("battery-full");
+  const batteryReadout = byId("battery-readout");
+  const capacityFormat = new Intl.NumberFormat("ja-JP");
+  function updateBattery() {
+    const design = Number(batteryDesign.value.replaceAll(",", ""));
+    const full = Number(batteryFull.value.replaceAll(",", ""));
+    if (!batteryDesign.value || !batteryFull.value ||
+        !batteryDesign.validity.valid || !batteryFull.validity.valid ||
+        !Number.isSafeInteger(design) || !Number.isSafeInteger(full) || design <= 0) {
+      batteryReadout.textContent = "";
+      batterySummary.textContent = "";
+      return;
+    }
+    const percent = Math.floor(full * 100 / design);
+    const assessment = percent < 70 ? "劣化が進んでいる目安です" : "目安の範囲内です";
+    batteryReadout.textContent = `満充電容量は設計容量の約 ${percent}％です。${assessment}。`;
+    batterySummary.textContent = `：設計 ${capacityFormat.format(design)}mWh／満充電 ${capacityFormat.format(full)}mWh（${percent}％）`;
+  }
+  batteryDesign.addEventListener("input", updateBattery);
+  batteryFull.addEventListener("input", updateBattery);
 
   const pixelTest = byId("pixel-test");
   const pixelScreen = byId("pixel-screen");
@@ -340,8 +380,8 @@
       pan.pan.value = Number(button.dataset.pan);
       tone.frequency.value = 523.25;
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(.16, start + .04);
-      gain.gain.linearRampToValueAtTime(.16, start + .32);
+      gain.gain.linearRampToValueAtTime(1, start + .04);
+      gain.gain.linearRampToValueAtTime(1, start + .32);
       gain.gain.linearRampToValueAtTime(0, start + .48);
       tone.connect(gain).connect(pan).connect(speakerContext.destination);
       currentTone = tone;
@@ -429,6 +469,9 @@
   byId("print").addEventListener("click", () => window.print());
   byId("reset").addEventListener("click", () => {
     resetChoices.forEach(reset => reset());
+    batteryDesign.value = "";
+    batteryFull.value = "";
+    updateBattery();
     keys.forEach(key => key.classList.remove("tested", "pressed"));
     byId("key-name").textContent = "押したキー：—";
     Object.keys(counts).forEach(action => {
