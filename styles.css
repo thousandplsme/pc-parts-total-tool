@@ -19,6 +19,13 @@ p { margin: 0; }
 .notice { background: #fff9e9; border: 1px solid #d7b565; border-left: 4px solid #ac7810; border-radius: 6px; padding: 13px 16px; margin-bottom: 24px; }
 .notice span { display: block; font-size: .875rem; margin-top: 3px; }
 .workspace, .memo-section { background: white; border: 1px solid #d9e1e7; border-radius: 10px; padding: 20px; }
+#bundle-search { background: white; border: 1px solid #d9e1e7; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+.bundle-kind { max-width: 210px; margin: 10px 0; }
+.bundle-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+#bundle-search input:disabled { background: #edf0f3; color: #526270; }
+#bundle-search .actions { margin: 8px 0; }
+@media (max-width: 620px) { .bundle-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { #bundle-search { display: none !important; } }
 .import-section { background: white; border: 1px solid #d9e1e7; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
 .import-section label { margin-top: 10px; }
 .import-section textarea { min-height: 130px; }

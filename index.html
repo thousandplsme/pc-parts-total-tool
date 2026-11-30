@@ -6,8 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>自作PC買取｜パーツ合算ツール</title>
-  <link rel="stylesheet" href="styles.css?v=20261129-2">
-  <script src="app.js?v=20261129-2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261130-1">
+  <script src="app.js?v=20261130-1" defer></script>
   <script src="compatibility.js?v=20261125-4" defer></script>
 </head>
 <body>
@@ -159,6 +159,29 @@ GPU：
   </section>
   </div>
   <div id="panel-parts" class="mode-panel" role="tabpanel" aria-labelledby="tab-parts">
+  <section id="bundle-search" aria-labelledby="bundle-title">
+    <h2 id="bundle-title">まとめ検索</h2>
+    <div class="bundle-kind">
+      <label for="bundle-kind">PCの種別</label>
+      <select id="bundle-kind"><option value="laptop">ノートPC</option><option value="desktop">デスクトップ</option></select>
+    </div>
+    <div class="bundle-fields">
+      <div><label for="bundle-cpu">CPU（型番）</label><input id="bundle-cpu" type="text" placeholder="例：i7-12700" aria-describedby="bundle-required" autocomplete="off" spellcheck="false"></div>
+      <div><label for="bundle-gpu">GPU（型番）</label><input id="bundle-gpu" type="text" placeholder="例：RTX 4060" autocomplete="off" spellcheck="false" disabled></div>
+      <div><label for="bundle-memory">メモリ</label><input id="bundle-memory" type="text" placeholder="例：16GB" autocomplete="off" spellcheck="false"></div>
+      <div><label for="bundle-storage">ストレージ</label><input id="bundle-storage" type="text" placeholder="例：SSD 256GB" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <label for="bundle-query">検索文</label>
+    <input id="bundle-query" type="text" readonly>
+    <p id="bundle-required" class="hint" role="status">検索するにはCPUの型番を入力してください。</p>
+    <div class="actions">
+      <button id="bundle-open" type="button" class="primary" disabled>次のサイトを開く</button>
+      <button id="bundle-copy" type="button" disabled>検索文をコピー</button>
+    </div>
+    <p class="hint">検索を開くと、表示中の検索文がリンク先サイトに送信されます。</p>
+    <p id="bundle-progress" class="hint" role="status">0/3 まだ開いていません</p>
+    <p id="bundle-copy-status" class="hint" role="status"></p>
+  </section>
   <section class="workspace" aria-labelledby="parts-title">
     <div class="section-heading">
       <div><h2 id="parts-title">パーツ入力</h2><p class="hint">Tabで次の項目へ · Ctrl / ⌘ + Enterで行追加</p></div>

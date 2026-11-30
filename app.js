@@ -30,6 +30,19 @@ const SITES = [
   ["ソフマップ", q => `https://www.sofmap.com/product_list_parts.aspx?product_type=USED&keyword=${q}`],
   ["メルカリ", q => `https://jp.mercari.com/search?keyword=${q}`]
 ];
+const MAJOR_SITE_COUNT = 3;
+const SEARCH_NOT_STARTED = "0/3 まだ開いていません";
+const MANUAL_COPY = "自動コピーできませんでした。選択中のメモを Ctrl+C（Macは⌘+C）、スマホは選択メニューからコピーしてください。";
+
+function openNextSite(query, index, progress) {
+  // 1クリックにつき1タブだけを同期して開く。
+  const [name, searchUrl] = SITES[index];
+  window.open(searchUrl(encodeURIComponent(query)), "_blank", "noopener,noreferrer");
+  const opened = index + 1;
+  progress.textContent = opened === MAJOR_SITE_COUNT
+    ? "3サイトとも開いた" : `${opened}/${MAJOR_SITE_COUNT} ${name}まで開いた`;
+  return opened % MAJOR_SITE_COUNT;
+}
 // 将来の書き出しにも使える、パーツごとの素直な配列。未入力の価格は null。
 const parts = [];
 const rows = document.querySelector("#rows");
@@ -207,7 +220,7 @@ function addPart(type = "その他", focus = true, model = "", state = "不明",
     const model = part.model.trim();
     if (!model) return;
     let opened = 0;
-    for (const [, searchUrl] of SITES.slice(0, 3)) {
+    for (const [, searchUrl] of SITES.slice(0, MAJOR_SITE_COUNT)) {
       const tab = window.open("about:blank", "_blank");
       if (!tab || tab.closed) continue;
       // 外部ページへ移動する前に、元ページへの参照とリファラーを遮断する。
@@ -227,12 +240,7 @@ function addPart(type = "その他", focus = true, model = "", state = "不明",
   element.querySelector(".open-major").addEventListener("click", () => {
     const model = part.model.trim();
     if (!model) return;
-    // 1クリックにつき1タブだけを同期して開く。
-    const [name, searchUrl] = SITES[nextSite];
-    window.open(searchUrl(encodeURIComponent(model)), "_blank", "noopener,noreferrer");
-    element.querySelector(".site-progress").textContent = nextSite === 2
-      ? "3サイトとも開いた" : `${nextSite + 1}/3 ${name}まで開いた`;
-    nextSite = (nextSite + 1) % 3;
+    nextSite = openNextSite(model, nextSite, element.querySelector(".site-progress"));
   });
   for (const [selector, values, selected] of [[".type", TYPES, type], [".state", STATES, state]]) {
     const select = element.querySelector(selector);
@@ -253,7 +261,7 @@ function addPart(type = "その他", focus = true, model = "", state = "不明",
     nextSite = 0;
     popupWarning.hidden = true;
     popupWarning.textContent = "";
-    element.querySelector(".site-progress").textContent = "0/3 まだ開いていません";
+    element.querySelector(".site-progress").textContent = SEARCH_NOT_STARTED;
     refreshLinks(element, part.model);
     refreshCategoryHint(element, part);
     update();
@@ -599,6 +607,7 @@ function resetAppraisal({ inNormalMode = false } = {}) {
   guideList = false;
   activeRow = null;
   memoSource = null;
+  resetBundleSearch();
   replaceRows(starterRows);
   if (inNormalMode) openNormal(true);
   else showGuide(1);
@@ -615,25 +624,67 @@ document.querySelector("#clear-normal").addEventListener("click", () => {
 });
 kake.addEventListener("input", update);
 document.querySelector("#print").addEventListener("click", () => window.print());
-document.querySelector("#copy").addEventListener("click", async () => {
-  const text = memo.value;
-  let copied = false;
+async function copyField(field) {
   try {
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      copied = true;
+      await navigator.clipboard.writeText(field.value);
+      return true;
     }
   } catch { /* file:// や端末の権限で失敗した場合は選択コピーへ進む。 */ }
-  if (!copied) {
-    memo.focus();
-    memo.select();
-    memo.setSelectionRange(0, memo.value.length);
-    try { copied = document.execCommand("copy"); } catch { copied = false; }
-  }
-  document.querySelector("#copy-status").textContent = copied
-    ? "査定メモをコピーしました。"
-    : "自動コピーできませんでした。選択中のメモを Ctrl+C（Macは⌘+C）、スマホは選択メニューからコピーしてください。";
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, field.value.length);
+  try { return document.execCommand("copy"); } catch { return false; }
+}
+document.querySelector("#copy").addEventListener("click", async () => {
+  document.querySelector("#copy-status").textContent = await copyField(memo)
+    ? "査定メモをコピーしました。" : MANUAL_COPY;
 });
+
+const bundle = document.querySelector("#bundle-search");
+const bundleKind = bundle.querySelector("#bundle-kind");
+const bundleCpu = bundle.querySelector("#bundle-cpu");
+const bundleGpu = bundle.querySelector("#bundle-gpu");
+const bundleStorage = bundle.querySelector("#bundle-storage");
+const bundleMemory = bundle.querySelector("#bundle-memory");
+const bundleFields = [bundleCpu, bundleGpu, bundleStorage, bundleMemory];
+const bundleQuery = bundle.querySelector("#bundle-query");
+const bundleOpen = bundle.querySelector("#bundle-open");
+const bundleCopy = bundle.querySelector("#bundle-copy");
+const bundleRequired = bundle.querySelector("#bundle-required");
+const bundleProgress = bundle.querySelector("#bundle-progress");
+const bundleCopyStatus = bundle.querySelector("#bundle-copy-status");
+let bundleNextSite = 0;
+function updateBundleSearch() {
+  bundleGpu.disabled = bundleKind.value !== "desktop";
+  const query = bundleFields.filter(field => !field.disabled).map(field => field.value.trim()).filter(Boolean).join(" ");
+  if (query !== bundleQuery.value) {
+    bundleNextSite = 0;
+    bundleProgress.textContent = SEARCH_NOT_STARTED;
+    bundleCopyStatus.textContent = "";
+  }
+  bundleQuery.value = query;
+  bundleOpen.disabled = !bundleCpu.value.trim();
+  bundleRequired.hidden = !bundleOpen.disabled;
+  bundleCopy.disabled = !query;
+}
+function resetBundleSearch() {
+  bundleKind.selectedIndex = 0;
+  for (const field of bundleFields) field.value = "";
+  updateBundleSearch();
+}
+bundleKind.addEventListener("change", updateBundleSearch);
+for (const field of bundleFields) field.addEventListener("input", updateBundleSearch);
+bundleOpen.addEventListener("click", () => {
+  if (bundleOpen.disabled) return;
+  bundleNextSite = openNextSite(bundleQuery.value, bundleNextSite, bundleProgress);
+});
+bundleCopy.addEventListener("click", async () => {
+  bundleCopyStatus.textContent = await copyField(bundleQuery)
+    ? "検索文をコピーしました。"
+    : "自動コピーできませんでした。選択中の検索文を Ctrl+C（Macは⌘+C）、スマホは選択メニューからコピーしてください。";
+});
+updateBundleSearch();
 
 const STORAGE_KEY = "pc-parts-total-tool.appraisal.v1";
 const resumePanel = document.querySelector("#resume-appraisal");
