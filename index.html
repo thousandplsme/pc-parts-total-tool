@@ -6,8 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>自作PC買取｜パーツ合算ツール</title>
-  <link rel="stylesheet" href="styles.css?v=20261130-2">
-  <script src="app.js?v=20261130-2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261201-1">
+  <script src="app.js?v=20261201-1" defer></script>
   <script src="compatibility.js?v=20261125-4" defer></script>
 </head>
 <body>
@@ -63,6 +63,14 @@
   </aside>
   <p class="privacy">入力内容はこの端末の中にだけ保存され、外部へ送信されません。共有のパソコンでは、査定が終わったら『入力と保存を消去』で消してください</p>
   <button id="clear-normal" type="button">入力と保存を消去</button>
+  <section id="normal-progress" aria-label="査定の進捗" hidden>
+    <ol class="normal-steps" role="list">
+      <li aria-current="step">①控える</li>
+      <li>②調べる</li>
+      <li>③結果</li>
+    </ol>
+    <p id="normal-next-action" role="status"></p>
+  </section>
   <div id="panel-compatibility" class="mode-panel" role="tabpanel" aria-labelledby="tab-compatibility" hidden>
   <details class="compatibility-section">
     <summary>互換性チェック</summary>
@@ -152,6 +160,16 @@ GPU：
   </section>
   </div>
   <div id="panel-parts" class="mode-panel" role="tabpanel" aria-labelledby="tab-parts">
+  <details id="model-lookup">
+    <summary>パーツの型番の調べ方</summary>
+    <ul>
+      <li><strong>CPU・メモリ：</strong>Ctrl＋Shift＋Esc でタスクマネージャーを開く →「パフォーマンス」→ CPU／メモリ で型番と容量を見る</li>
+      <li><strong>ストレージ：</strong>タスクマネージャー →「パフォーマンス」→ ディスク で型番を見る</li>
+      <li><strong>GPU：</strong>タスクマネージャー →「パフォーマンス」→ GPU で型番を見る</li>
+      <li><strong>マザーボード：</strong>Windowsキー＋R →「msinfo32」と入力して開く →「ベースボード製品」を見る</li>
+    </ul>
+    <p>ノートPCやメーカー製デスクトップを1台まるごと調べるときは、下の『まとめ検索』を使ってください</p>
+  </details>
   <section id="bundle-search" aria-labelledby="bundle-title">
     <h2 id="bundle-title">まとめ検索</h2>
     <div class="bundle-kind">

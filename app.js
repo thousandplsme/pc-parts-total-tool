@@ -48,6 +48,12 @@ const parts = [];
 const rows = document.querySelector("#rows");
 const kake = document.querySelector("#kake");
 const memo = document.querySelector("#memo");
+const normalProgress = document.querySelector("#normal-progress");
+const normalSteps = [...normalProgress.querySelectorAll("li")];
+const nextAction = document.querySelector("#normal-next-action");
+const modelLookup = document.querySelector("#model-lookup");
+let lookupManuallyToggled = false;
+modelLookup.querySelector("summary").addEventListener("click", () => { lookupManuallyToggled = true; });
 const yen = value => value.toLocaleString("ja-JP");
 const normalize = value => value.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/．/g, ".").replace(/，/g, ",");
 
@@ -79,6 +85,7 @@ function update() {
   const elements = [...rows.children];
   let sum = 0n;
   let missing = 0;
+  let priced = 0;
   let invalid = false;
   const lines = [];
   parts.forEach((part, index) => {
@@ -92,6 +99,7 @@ function update() {
     const model = part.model.trim().replace(/[\r\n\t]/g, " ");
     if (!model) return;
     if (!result.error && part.price === null) missing++;
+    if (part.price !== null) priced++;
     const price = result.error ? "入力エラー" : part.price === null ? "未入力" : `${yen(part.price)}円`;
     lines.push(`${lines.length + 1}. ${part.type} / ${model} / ${part.state} / 採用価格：${price}`);
   });
@@ -118,7 +126,33 @@ function update() {
   ].join("\n");
   document.querySelector("#print-memo").textContent = memo.value;
   document.querySelector("#copy-status").textContent = "";
+  updateNormalProgress(lines.length, priced);
   saveAppraisal();
+}
+
+function updateNormalProgress(total, priced) {
+  const allPriced = total > 0 && priced === total;
+  const current = !total ? 0 : allPriced ? 2 : 1;
+  normalSteps.forEach((step, index) => {
+    step.toggleAttribute("data-complete", index < current);
+    const state = index < current ? "完了" : index === 2 && allPriced ? "到達済み" :
+      index === 1 && priced > 0 ? "進行中" : "未着手";
+    step.setAttribute("aria-label", `${step.textContent}（${state}）`);
+    if (index === current) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  });
+  let message;
+  if (!total) {
+    message = "まずパーツの型番を控えてください。分からないときは下の『型番の調べ方』を開いてください";
+  } else if (!priced) {
+    message = `行の『次のサイトを開く』を押して相場を調べ、決めた金額を『採用価格』に入力してください（全${total}件）`;
+  } else if (!allPriced) {
+    message = `あと${total - priced}件の価格が未入力です。その行の『次のサイトを開く』から調べてください。未入力の行は合算に入りません`;
+  } else {
+    message = "すべての価格が入力されました。画面下の合算と買取目安をお客様に提示してください。終わったら『入力と保存を消去』で消してください";
+  }
+  if (nextAction.textContent !== message) nextAction.textContent = message;
+  if (!lookupManuallyToggled) modelLookup.open = total === 0;
 }
 
 function refreshLinks(element, model) {
@@ -339,6 +373,7 @@ document.querySelector("#import-parts").addEventListener("click", () => {
 function showMode(mode, { scrollToTop = true } = {}) {
   document.querySelectorAll(".mode-panel").forEach(panel => { panel.hidden = panel.id !== `panel-${mode}`; });
   const showTotals = ["parts", "import"].includes(mode);
+  normalProgress.hidden = !showTotals;
   totalsBar.hidden = !showTotals;
   document.body.classList.toggle("has-fixed-totals", showTotals);
   if (mode === "compatibility") document.querySelector(".compatibility-section").open = true;
