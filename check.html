@@ -47,6 +47,9 @@
     .mouse-stats div { display: flex; gap: 6px; }
     .mouse-stats dd { margin: 0; font-weight: 700; }
     meter { width: min(100%, 460px); height: 28px; vertical-align: middle; accent-color: var(--blue); }
+    #mic-device { max-width: 100%; min-width: 0; font: inherit; }
+    #mic-active-device:empty { display: none; }
+    #mic-error { overflow-wrap: anywhere; }
     table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
     th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #cbd4e0; }
     thead { background: var(--light-blue); color: #232323; }
@@ -108,13 +111,20 @@
   <section class="card test-item" aria-labelledby="mic-title">
     <h2 id="mic-title">5. マイク</h2>
     <p>許可したら声を出し、バーの反応を確認してください。音声は録音・保存・送信されません。</p>
+    <p class="help">反応しない場合は、本体のミュートスイッチやFnキーのミュートも確認してください。</p>
     <div class="controls">
       <button class="primary" id="mic-start" type="button">マイクの確認をはじめる</button>
       <button id="mic-stop" type="button" hidden>マイクの確認を終了</button>
     </div>
-    <p class="readout" id="mic-status" role="status">マイクは停止中です。</p>
+    <div class="controls">
+      <label for="mic-device">入力デバイス</label>
+      <select id="mic-device" disabled><option value="">既定のマイク</option></select>
+    </div>
+    <p class="readout" role="status"><span id="mic-status">マイクは停止中です。</span> <small id="mic-error" hidden></small></p>
+    <p id="mic-active-device" class="help"></p>
     <label for="mic-level">入力レベル</label>
     <meter id="mic-level" min="0" max="100" value="0"></meter>
+    <small id="mic-peak" hidden>最大 0</small>
   </section>
   <section class="card test-item" aria-labelledby="drive-title">
     <h2 id="drive-title">6. CD／DVDドライブ（読み込み確認）</h2>
@@ -404,9 +414,28 @@
   const micStart = byId("mic-start");
   const micStop = byId("mic-stop");
   const micStatus = byId("mic-status");
+  const micError = byId("mic-error");
+  const micDevice = byId("mic-device");
+  const micActiveDevice = byId("mic-active-device");
   const micLevel = byId("mic-level");
+  const micPeak = byId("mic-peak");
+  const micSecurityMessage = "この開き方ではマイクを使えません。https のページか、対応ブラウザで開いてください。";
+  const micErrors = {
+    NotAllowedError: "マイクの利用が許可されませんでした。ブラウザーやOSのマイク設定を確認してください。",
+    NotFoundError: "マイクが見つかりません。接続を確認してください。",
+    NotReadableError: "マイクを使えませんでした。他のアプリの使用状況や接続を確認してください。",
+    SecurityError: micSecurityMessage
+  };
   let micCheck = null;
-  function stopMic(message = "マイクは停止中です。") {
+  let peakLevel = 0;
+
+  function showMicStatus(message, errorName = "") {
+    micStatus.textContent = message;
+    micError.textContent = errorName ? `（${errorName}）` : "";
+    micError.hidden = !errorName;
+  }
+
+  function releaseMic() {
     const check = micCheck;
     micCheck = null;
     if (check) {
@@ -415,55 +444,105 @@
       check.context?.close().catch(() => {});
     }
     micLevel.value = 0;
+    micActiveDevice.textContent = "";
+  }
+
+  function stopMic(message = "マイクは停止中です。", errorName = "") {
+    releaseMic();
+    peakLevel = 0;
+    micPeak.textContent = "最大 0";
+    micPeak.hidden = true;
+    micDevice.replaceChildren(new Option("既定のマイク", ""));
+    micDevice.disabled = true;
     micStart.disabled = false;
     micStop.hidden = true;
-    micStatus.textContent = message;
+    showMicStatus(message, errorName);
   }
-  micStop.addEventListener("click", () => stopMic());
-  micStart.addEventListener("click", async () => {
+
+  async function listMicDevices(check, track, requestedId) {
+    const currentId = track.getSettings?.().deviceId || requestedId;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (micCheck !== check) return;
+      const inputs = devices.filter(device => device.kind === "audioinput" && device.deviceId);
+      const options = inputs.map((device, index) => new Option(device.label || `マイク ${index + 1}`, device.deviceId));
+      micDevice.replaceChildren(new Option("既定のマイク", ""), ...options);
+      if (options.some(option => option.value === currentId)) micDevice.value = currentId;
+      const name = track.label || inputs.find(device => device.deviceId === currentId)?.label;
+      micActiveDevice.textContent = name ? `使用中：${name}` : "";
+    } catch {
+      // 一覧が利用できない場合も、すでに取得した入力のレベル表示は続ける。
+      if (micCheck !== check) return;
+    }
+    micDevice.disabled = micDevice.options.length <= 1;
+  }
+
+  async function startMic(deviceId = "") {
     if (!navigator.mediaDevices?.getUserMedia || !Audio) {
-      micStatus.textContent = "このブラウザーではマイクを使えません。ファイルを直接開いたときのマイク利用に対応したブラウザーでお試しください。";
+      showMicStatus(window.isSecureContext === false ? micSecurityMessage :
+        "このブラウザーではマイクを使えません。ファイルを直接開いたときのマイク利用に対応したブラウザーでお試しください。");
       return;
     }
+    releaseMic();
     const check = {};
     micCheck = check;
     micStart.disabled = true;
     micStop.hidden = false;
-    micStatus.textContent = "マイクの許可を待っています。";
+    micDevice.disabled = true;
+    showMicStatus(micDevice.options.length > 1 ? "入力デバイスを切り替えています。" : "マイクの許可を待っています。");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const audio = deviceId ? { deviceId: { exact: deviceId } } : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
       if (micCheck !== check) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
       check.stream = stream;
-      stream.getAudioTracks().forEach(track => track.addEventListener("ended", () => {
+      const track = stream.getAudioTracks()[0];
+      track.addEventListener("ended", () => {
         if (micCheck === check) stopMic("マイクの入力が切断されました。接続を確認してください。");
-      }));
+      });
       check.context = new Audio();
       await check.context.resume();
       if (micCheck !== check) return;
       const analyser = check.context.createAnalyser();
       check.context.createMediaStreamSource(stream).connect(analyser);
       const samples = new Float32Array(analyser.fftSize);
-      micStatus.textContent = "確認中です。声を出してバーの反応を確認してください。";
+      let displayedLevel = 0;
+      showMicStatus("確認中です。声を出してバーの反応を確認してください。");
+      micActiveDevice.textContent = track.label ? `使用中：${track.label}` : "";
+      micPeak.hidden = false;
       function refreshLevel() {
         analyser.getFloatTimeDomainData(samples);
         const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
-        micLevel.value = Math.min(100, Math.round(rms * 400));
+        const level = Math.min(100, rms * 1200);
+        displayedLevel += (level - displayedLevel) * (level > displayedLevel ? .8 : .25);
+        micLevel.value = Math.round(displayedLevel);
+        const peak = Math.round(level);
+        if (peak > peakLevel) {
+          peakLevel = peak;
+          micPeak.textContent = `最大 ${peakLevel}`;
+        }
         check.frame = requestAnimationFrame(refreshLevel);
       }
       refreshLevel();
+      void listMicDevices(check, track, deviceId);
     } catch (error) {
       if (micCheck !== check) return;
-      const messages = {
-        NotAllowedError: "マイクの利用が許可されませんでした。ブラウザーやOSのマイク設定を確認してください。",
-        NotFoundError: "マイクが見つかりません。接続を確認してください。",
-        NotReadableError: "マイクを使えませんでした。他のアプリの使用状況や接続を確認してください。"
-      };
-      stopMic(messages[error.name] || "マイクを開始できませんでした。接続とブラウザーの設定を確認してください。");
+      const name = error?.name;
+      const message = micErrors[name] || "マイクを開始できませんでした。接続とブラウザーの設定を確認してください。";
+      if (micDevice.options.length > 1) {
+        releaseMic();
+        micDevice.disabled = false;
+        showMicStatus(message, name);
+      } else {
+        stopMic(message, name);
+      }
     }
-  });
+  }
+  micStart.addEventListener("click", () => startMic());
+  micStop.addEventListener("click", () => stopMic());
+  micDevice.addEventListener("change", () => startMic(micDevice.value));
   window.addEventListener("pagehide", () => stopMic());
 
   byId("print").addEventListener("click", () => window.print());
