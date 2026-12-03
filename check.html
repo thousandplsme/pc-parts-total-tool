@@ -50,6 +50,9 @@
     #mic-device { max-width: 100%; min-width: 0; font: inherit; }
     #mic-active-device:empty { display: none; }
     #mic-error { overflow-wrap: anywhere; }
+    #win11-cpu { width: min(100%, 34rem); font: inherit; padding: 6px 8px; }
+    #win11-verdict { font-size: 1.35rem; font-weight: 700; color: var(--blue); }
+    #win11-verdict:empty { display: none; }
     table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
     th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #cbd4e0; }
     thead { background: var(--light-blue); color: #232323; }
@@ -175,6 +178,19 @@
       <li>他のアプリがカメラを使用中のときも映らないことがあります。他のアプリを閉じてから試してください</li>
     </ul>
   </section>
+  <section class="card test-item" aria-labelledby="win11-title">
+    <h2 id="win11-title">10. Windows 11対応</h2>
+    <p id="win11-cpu-help">CPU名は、タスクマネージャーの『パフォーマンス』→『CPU』で確認できます。そのまま貼り付けても判定できます</p>
+    <label for="win11-cpu">CPU名</label>
+    <input id="win11-cpu" type="text" placeholder="例：Intel Core i5-12400F ／ AMD Ryzen 5 5600X" aria-describedby="win11-cpu-help" autocomplete="off" spellcheck="false">
+    <p id="win11-verdict" role="status"></p>
+    <p>この判定は目安です。最終確認はMicrosoft公式の対応リストで行ってください</p>
+    <p class="help">
+      <a href="https://learn.microsoft.com/ja-jp/windows-hardware/design/minimum/supported/windows-11-supported-intel-processors" target="_blank" rel="noopener noreferrer">Intelの公式対応リスト</a> ／
+      <a href="https://learn.microsoft.com/ja-jp/windows-hardware/design/minimum/supported/windows-11-supported-amd-processors" target="_blank" rel="noopener noreferrer">AMDの公式対応リスト</a>（オフラインでは開けません）
+    </p>
+    <p class="help">公式リストのページを開き、Ctrl＋F で型番のコア部分（例：12400F、5600X）だけを検索すると見つけやすいです</p>
+  </section>
   <section class="card" aria-labelledby="results-title">
     <h2 id="results-title">結果</h2>
     <table>
@@ -199,6 +215,7 @@
   const states = ["OK", "気になる", "未確認"];
   const resetChoices = [];
   const batterySummary = document.createElement("span");
+  const win11Summary = document.createElement("span");
 
   document.querySelectorAll(".test-item").forEach((section, index) => {
     const title = section.querySelector("h2");
@@ -208,6 +225,7 @@
     name.scope = "row";
     name.textContent = heading;
     if (title.id === "battery-title") name.append(batterySummary);
+    if (title.id === "win11-title") name.append(win11Summary);
     row.append(name);
     const status = document.createElement("span");
     status.className = "result-state";
@@ -262,6 +280,68 @@
   }
   batteryDesign.addEventListener("input", updateBattery);
   batteryFull.addEventListener("input", updateBattery);
+
+  // Microsoft 対応リストの依頼時スナップショット（2026-12-03）。
+  const amdCpuKeys = ["3015e","3020e",
+    "athlon3000g","athlon300ge","athlon300u","athlon320ge","athlon7120e","athlon7120u","athlon7220e","athlon7220u","athlongold3150c","athlongold3150g","athlongold3150ge","athlongold3150u","athlonsilver3050c","athlonsilver3050e","athlonsilver3050ge","athlonsilver3050u","athlongoldpro3125ge","athlongoldpro3150g","athlongoldpro3150ge","athlongoldpro4150ge","athlonpro300ge","athlonpro300u","athlonpro3045b",
+    "epyc7252","epyc7262","epyc7272","epyc7282","epyc7302","epyc7313","epyc7343","epyc7352","epyc7402","epyc7413","epyc7443","epyc7452","epyc7453","epyc7502","epyc7513","epyc7532","epyc7542","epyc7543","epyc7552","epyc7642","epyc7643","epyc7662","epyc7663","epyc7702","epyc7713","epyc7742","epyc7763","epyc7232p","epyc72f3","epyc7302p","epyc7313p","epyc73f3","epyc7402p","epyc7443p","epyc74f3","epyc7502p","epyc7543p","epyc75f3","epyc7702p","epyc7713p","epyc7f32","epyc7f52","epyc7f72","epyc7h12",
+    "ryzenembeddedr2312","ryzenembeddedr2314","ryzenembeddedr2514","ryzenembeddedr2544","ryzenembeddedv2516","ryzenembeddedv2546","ryzenembeddedv2718","ryzenembeddedv2748",
+    "ryzenz1","ryzenz1extreme",
+    "ryzen33100","ryzen34100","ryzen32300x","ryzen33200g","ryzen33200ge","ryzen33200u","ryzen33250c","ryzen33250u","ryzen33300u","ryzen33350u","ryzen34300g","ryzen34300ge","ryzen34300u","ryzen35125c","ryzen35300g","ryzen35300ge","ryzen35300u","ryzen35400u","ryzen35425c","ryzen35425u","ryzen37320e","ryzen37320u","ryzen37330u","ryzen37335u","ryzen37440u","ryzen35380u",
+    "ryzen3pro3200g","ryzen3pro3200ge","ryzen3pro3300u","ryzen3pro4350g","ryzen3pro4350ge","ryzen3pro4450u","ryzen3pro5350g","ryzen3pro5350ge","ryzen3pro5450u","ryzen3pro5475u","ryzen3pro7330u","ryzen3pro4355g","ryzen3pro4355ge",
+    "ryzen52600","ryzen53600","ryzen54500","ryzen55500","ryzen55600","ryzen57600","ryzen52500x","ryzen52600e","ryzen52600x","ryzen53350g","ryzen53350ge","ryzen53400g","ryzen53400ge","ryzen53450u","ryzen53500","ryzen53500c","ryzen53500u","ryzen53500x","ryzen53550h","ryzen53580u","ryzen53600x","ryzen53600xt","ryzen54500u","ryzen54600g","ryzen54600ge","ryzen54600h","ryzen54600hs","ryzen54600u","ryzen55300g","ryzen55300ge","ryzen55425u","ryzen55500u","ryzen55560u","ryzen55600g","ryzen55600ge","ryzen55600h","ryzen55600hs","ryzen55600u","ryzen55600x","ryzen55625c","ryzen55625u","ryzen56600h","ryzen56600hs","ryzen56600u","ryzen57520u","ryzen57530u","ryzen57535hs","ryzen57535u","ryzen57540u","ryzen57600x","ryzen57640hs","ryzen57640s","ryzen57640u","ryzen57645hx","ryzen57640h",
+    "ryzen5pro2600","ryzen5pro3600","ryzen5pro5645","ryzen5pro3350g","ryzen5pro3350ge","ryzen5pro3400g","ryzen5pro3400ge","ryzen5pro3500u","ryzen5pro4650g","ryzen5pro4650ge","ryzen5pro4650u","ryzen5pro5475u","ryzen5pro5650g","ryzen5pro5650ge","ryzen5pro5650hs","ryzen5pro5650hx","ryzen5pro5650u","ryzen5pro5675u","ryzen5pro5750g","ryzen5pro5750ge","ryzen5pro6650h","ryzen5pro6650hs","ryzen5pro6650u","ryzen5pro7530u","ryzen5pro7540u","ryzen5pro7640u","ryzen5pro4655g","ryzen5pro4655ge",
+    "ryzen72700","ryzen75800","ryzen77700","ryzen72700e","ryzen72700x","ryzen73700c","ryzen73700u","ryzen73700x","ryzen73750h","ryzen73780u","ryzen73800x","ryzen73800xt","ryzen74700g","ryzen74700ge","ryzen74700u","ryzen74800h","ryzen74800hs","ryzen74800u","ryzen75700g","ryzen75700ge","ryzen75700u","ryzen75700x","ryzen75800h","ryzen75800hs","ryzen75800u","ryzen75800x","ryzen75800x3d","ryzen75825c","ryzen75825u","ryzen76800h","ryzen76800hs","ryzen76800u","ryzen76810u","ryzen77700x","ryzen77730u","ryzen77735hs","ryzen77735u","ryzen77736u","ryzen77745hx","ryzen77800x3d","ryzen77840h","ryzen77840hs","ryzen77840s","ryzen77840u",
+    "ryzen7pro2700","ryzen7pro3700","ryzen7pro5845","ryzen7pro2700x","ryzen7pro3700u","ryzen7pro4750g","ryzen7pro4750ge","ryzen7pro4750u","ryzen7pro5850hs","ryzen7pro5850hx","ryzen7pro5850u","ryzen7pro5875u","ryzen7pro6850h","ryzen7pro6850hs","ryzen7pro6850u","ryzen7pro6860z","ryzen7pro7730u","ryzen7pro7840u",
+    "ryzen95900","ryzen97900","ryzen93900","ryzen93900x","ryzen93900xt","ryzen93950x","ryzen94900h","ryzen94900hs","ryzen95900hs","ryzen95900hx","ryzen95900x","ryzen95950x","ryzen95980hs","ryzen95980hx","ryzen96900hs","ryzen96900hx","ryzen96980hs","ryzen96980hx","ryzen97845hx","ryzen97900x","ryzen97900x3d","ryzen97940h","ryzen97940hs","ryzen97945hx","ryzen97950x","ryzen97950x3d",
+    "ryzen9pro3900","ryzen9pro5945","ryzen9pro6950h","ryzen9pro6950hs",
+    "ryzenthreadripperpro3945wx","ryzenthreadripperpro3955wx","ryzenthreadripperpro3975wx","ryzenthreadripperpro3995wx","ryzenthreadripperpro5945wx","ryzenthreadripperpro5955wx","ryzenthreadripperpro5965wx","ryzenthreadripperpro5975wx","ryzenthreadripperpro5995wx"];
+
+  function normalizeCpuName(name) {
+    const text = name.replace(/[®™]/g, "").normalize("NFKC").toLowerCase()
+      .replace(/\((?:r|tm)\)/g, "")
+      .replace(/@.*$/s, "")
+      .replace(/\(\s*oem only\s*\)|\bmicrosoft surface edition\b|\bwith radeon\b.*?\bgraphics\b/g, "")
+      .replace(/\b\d+[\s\-‐‑–]*core\b|\d+\s*コア/g, "")
+      .replace(/\b(?:cpu|processor)\b/g, "")
+      .trim();
+    // 製品名の 300 と、ブランドのない数字だけの入力を区別する。
+    if (/^intel[\s\-‐‑–]+300$/.test(text)) return "intelprocessor300";
+    return text.replace(/\b(?:intel|amd)\b/g, "").replace(/[\s\-‐‑–]+/g, "")
+      .replace(/^core(?=[im][3579])/, "");
+  }
+
+  const supportedAmdCpus = new Set(amdCpuKeys.map(normalizeCpuName));
+  function checkWin11Cpu(cpuName) {
+    const key = normalizeCpuName(cpuName);
+    if (supportedAmdCpus.has(key)) return "対応";
+    if (/^ryzen[3579]1\d{3}[a-z]*$|^fx(?:\d{4}[a-z]*|series)?$|^a(?:[4689]|10|12)(?:\d{4}[a-z]*)?$/.test(key)) return "非対応";
+    if (key.includes("coreultra") || /^core[3579]\d{3}[a-z]*$/.test(key)) return "対応";
+    if (key.includes("intelprocessor300") || key.includes("u300")) return "対応";
+    const coreI = /^i[3579](\d{4,5})([a-z]*)$/.exec(key);
+    if (coreI) {
+      const [, model, suffix] = coreI;
+      const generation = Number(model.slice(0, model.length - 3));
+      if ((generation >= 8 && generation <= 14) || (generation === 7 && suffix === "x") || key === "i77820hq") return "対応";
+      if (generation <= 7) return "非対応";
+    }
+    if (/^m[357]8\d{3}[a-z]*$/.test(key)) return "対応";
+    if (/^celeron(?:[nj][45]|g[4-6])\d{3}[a-z]*$/.test(key)) return "対応";
+    if (/^pentiumgold(?:g[57]|[4-8])\d{3}[a-z]*$|^pentiumsilver(?:j5|n6)\d{3}[a-z]*$/.test(key)) return "対応";
+    if (/^pentium(?:gold|silver)?[gn]3\d{3}[a-z]*$/.test(key)) return "非対応";
+    if (/^xeone2[1234]\d{2}[a-z]*$/.test(key)) return "対応";
+    return "要確認";
+  }
+
+  const win11Cpu = byId("win11-cpu");
+  const win11Verdict = byId("win11-verdict");
+  function updateWin11() {
+    const cpuName = win11Cpu.value.trim();
+    const verdict = cpuName ? checkWin11Cpu(cpuName) : "";
+    win11Verdict.textContent = verdict;
+    win11Summary.textContent = verdict ? `：${verdict}（CPU：${cpuName}）` : "";
+  }
+  win11Cpu.addEventListener("input", updateWin11);
 
   const pixelTest = byId("pixel-test");
   const pixelScreen = byId("pixel-screen");
@@ -576,6 +656,8 @@
     batteryDesign.value = "";
     batteryFull.value = "";
     updateBattery();
+    win11Cpu.value = "";
+    updateWin11();
     keys.forEach(key => key.classList.remove("tested", "pressed"));
     byId("key-name").textContent = "押したキー：—";
     Object.keys(counts).forEach(action => {
