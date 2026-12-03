@@ -57,15 +57,35 @@
     th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #cbd4e0; }
     thead { background: var(--light-blue); color: #232323; }
     .result-state { display: inline-block; border: 1px solid; border-radius: 5px; padding: 0 7px; white-space: nowrap; }
+    .print-only { display: none; }
+    #sheet-dialog { width: min(calc(100% - 24px), 520px); border: 1px solid var(--border); border-radius: 10px; padding: 20px; color: inherit; }
+    #sheet-dialog form { display: grid; gap: 10px; }
+    #sheet-dialog label { display: grid; gap: 3px; }
+    #sheet-dialog input { width: 100%; padding: 5px 8px; font: inherit; }
+    #sheet-dialog .controls { margin-top: 6px; }
     @media print {
-      @page { margin: 16mm; }
-      :root { background: white; color: black; font-size: 11pt; }
+      @page { size: A4 portrait; margin: 14mm 15mm; }
+      :root { background: white; color: black; font: 10.5pt/1.4 system-ui, "Meiryo", sans-serif; }
       main { max-width: none; margin: 0; padding: 0; }
-      header p, .test-item, .result-actions, dialog { display: none !important; }
-      .card { border: 0; padding: 0; margin: 14pt 0 0; }
-      table { margin: 0; }
-      tr { break-inside: avoid; }
-      .result-state[data-state] { color: black; background: white; border: 0; padding: 0; }
+      main > header, #results-title, .test-item, .result-actions, dialog { display: none !important; }
+      .print-only { display: block; }
+      .card { border: 0; padding: 0; margin: 0; }
+      #sheet-title { margin: 0 0 8mm; font-size: 19pt; text-align: center; }
+      .sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 8mm; margin: 0 0 7mm; }
+      .sheet-field { min-width: 0; break-inside: avoid; }
+      .sheet-field dt { font-weight: 700; font-size: 9pt; }
+      .sheet-field dd { min-height: 8mm; margin: 0; padding: 1mm 0; border-bottom: 1px solid black; overflow-wrap: anywhere; }
+      #results-title + table { margin: 0; table-layout: fixed; }
+      th, td { border: 1px solid black; padding: 2mm 3mm; overflow-wrap: anywhere; }
+      thead { background: white; color: black; }
+      th:last-child, td:last-child { width: 29mm; text-align: center; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+      .result-state[data-state] { color: black; background: white; border: 1px solid black; padding: 0 2mm; font-weight: 700; }
+      .sheet-notes { margin-top: 6mm; break-inside: avoid; }
+      .sheet-notes h2 { font-size: 11pt; margin: 0; }
+      .sheet-line { height: 8mm; border-bottom: 1px solid black; }
+      .sheet-footer { margin: 5mm 0 0; font-size: 8.5pt; break-inside: avoid; }
+      .sheet-footer p { margin: 0; }
     }
   </style>
 </head>
@@ -192,17 +212,50 @@
     <p class="help">公式リストのページを開き、Ctrl＋F で型番のコア部分（例：12400F、5600X）だけを検索すると見つけやすいです</p>
   </section>
   <section class="card" aria-labelledby="results-title">
+    <div class="print-only">
+      <h1 id="sheet-title">PC状態チェックシート</h1>
+      <dl class="sheet-fields">
+        <div class="sheet-field"><dt>日付</dt><dd id="sheet-date-value"></dd></div>
+        <div class="sheet-field"><dt>担当者</dt><dd id="sheet-staff-value"></dd></div>
+        <div class="sheet-field"><dt>対象PC（メーカー／型番）</dt><dd id="sheet-pc-value"></dd></div>
+        <div class="sheet-field"><dt>管理番号</dt><dd id="sheet-number-value"></dd></div>
+      </dl>
+    </div>
     <h2 id="results-title">結果</h2>
     <table>
       <thead><tr><th scope="col">チェック項目</th><th scope="col">状態</th></tr></thead>
       <tbody id="results"></tbody>
     </table>
+    <section class="print-only sheet-notes" aria-labelledby="sheet-notes-title">
+      <h2 id="sheet-notes-title">備考</h2>
+      <div class="sheet-line"></div>
+      <div class="sheet-line"></div>
+      <div class="sheet-line"></div>
+    </section>
+    <footer class="print-only sheet-footer">
+      <p>作成日時 <time id="sheet-created"></time></p>
+      <p>このシートはチェックページ（check.html）で作成</p>
+    </footer>
     <div class="controls result-actions">
       <button class="primary" id="print" type="button">結果を印刷／PDFで保存</button>
       <button id="reset" type="button">最初からやり直す</button>
     </div>
   </section>
 </main>
+<dialog id="sheet-dialog" aria-labelledby="sheet-dialog-title">
+  <h2 id="sheet-dialog-title">チェックシートの記入欄</h2>
+  <p class="help">手書きで使う欄は空けたまま印刷できます。</p>
+  <form id="sheet-form" method="dialog" autocomplete="off">
+    <label>日付<input id="sheet-date" type="date"></label>
+    <label>担当者<input id="sheet-staff" type="text" maxlength="60"></label>
+    <label>対象PC（メーカー／型番）<input id="sheet-pc" type="text" maxlength="120"></label>
+    <label>管理番号<input id="sheet-number" type="text" maxlength="60"></label>
+    <div class="controls">
+      <button class="primary" type="submit">印刷／PDF保存へ</button>
+      <button id="sheet-cancel" type="button">戻る</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="pixel-test" aria-label="液晶ドット抜けの単色表示">
   <div id="pixel-screen" tabindex="0" aria-label="クリックまたはキーで色を切替。Escで終了。">
     <button id="pixel-close" type="button">終了（Esc）</button>
@@ -650,9 +703,28 @@
   micDevice.addEventListener("change", () => startMic(micDevice.value));
   window.addEventListener("pagehide", () => stopMic());
 
-  byId("print").addEventListener("click", () => window.print());
+  const sheetDialog = byId("sheet-dialog");
+  const sheetForm = byId("sheet-form");
+  const sheetFieldIds = ["sheet-date", "sheet-staff", "sheet-pc", "sheet-number"];
+  const sheetDateTime = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" });
+  function prepareSheet() {
+    for (const id of sheetFieldIds) byId(`${id}-value`).textContent = byId(id).value.trim();
+    const now = new Date();
+    const created = byId("sheet-created");
+    created.dateTime = now.toISOString();
+    created.textContent = sheetDateTime.format(now);
+  }
+  window.addEventListener("beforeprint", prepareSheet);
+  byId("print").addEventListener("click", () => sheetDialog.showModal());
+  byId("sheet-cancel").addEventListener("click", () => sheetDialog.close());
+  sheetForm.addEventListener("submit", event => {
+    event.preventDefault();
+    sheetDialog.close();
+    window.print();
+  });
   byId("reset").addEventListener("click", () => {
     resetChoices.forEach(reset => reset());
+    sheetForm.reset();
     batteryDesign.value = "";
     batteryFull.value = "";
     updateBattery();
